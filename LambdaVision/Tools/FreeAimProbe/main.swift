@@ -3,6 +3,7 @@
 // Exits non-zero on the first failure.
 
 import Foundation
+import RAVEInput
 import simd
 
 var checks = 0

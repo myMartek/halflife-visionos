@@ -14,6 +14,7 @@
 //
 
 import RAVEHolo
+import RAVEInput
 import simd
 
 nonisolated enum WeaponWheelPanel {
@@ -47,7 +48,7 @@ nonisolated enum WeaponWheelPanel {
         let chord = 2 * rMid * sinf(.pi / Float(count))
         for (i, e) in entries.enumerated() {
             let armed = i == selected
-            let c = point(turns: WeaponWheel.sectorCenterTurns(i, count: count), radius: rMid)
+            let c = point(turns: RAVERadial.sectorCenterTurns(i, count: count), radius: rMid)
             // An opened slot's own icon steps back: its weapons are the choice.
             let opened = view.expansion?.entry == i
             entry(e, at: c, chord: chord, armed: armed && !opened, fade: opened ? 0.5 : 1,
@@ -56,7 +57,7 @@ nonisolated enum WeaponWheelPanel {
         var title: String? = nil
         if let x = view.expansion, x.entry >= 0, x.entry < count {
             let members = entries[x.entry].members
-            let arc = WeaponWheel.memberArc(entry: x.entry, count: count, items: members.count)
+            let arc = RAVERadial.memberArc(entry: x.entry, count: count, items: members.count)
             let r = (memberInnerR + memberOuterR) / 2
             let mChord = 2 * r * sinf(.pi * arc.item)
             for (k, e) in members.enumerated() {
@@ -102,7 +103,7 @@ nonisolated enum WeaponWheelPanel {
         }
         if let x = view.expansion, x.entry >= 0, x.entry < n {
             let items = view.entries[x.entry].members.count
-            let a = WeaponWheel.memberArc(entry: x.entry, count: n, items: items)
+            let a = RAVERadial.memberArc(entry: x.entry, count: n, items: items)
             let gap = min(gapTurns, a.item * 0.1)
             for k in 0..<items {
                 let armed = k == x.selected

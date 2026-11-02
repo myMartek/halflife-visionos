@@ -10,6 +10,7 @@
 //  (SettingHelp), so the footers here are short.
 //
 
+import RAVEInput
 import SwiftUI
 
 struct HandSettingsPage: View {

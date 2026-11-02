@@ -41,6 +41,7 @@ import RAVEHolo
 import os
 import simd
 import DebugTrace
+import RAVEInput
 
 nonisolated final class HEVHUD: @unchecked Sendable {
     /// One arm as the HUD anchors to it, Apple world metres.

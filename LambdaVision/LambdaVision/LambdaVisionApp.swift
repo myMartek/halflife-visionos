@@ -7,6 +7,7 @@
 
 import RAVEConsole
 import RAVEHolo
+import RAVEInput
 import ARKit
 import AVFAudio
 import CompositorServices

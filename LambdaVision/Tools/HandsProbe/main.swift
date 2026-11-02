@@ -4,6 +4,7 @@
 // Exits non-zero on the first failure.
 
 import Foundation
+import RAVEInput
 import simd
 
 func die(_ m: String) -> Never { print("FAIL: \(m)"); exit(1) }
@@ -63,25 +64,25 @@ do {
     func at(_ turns: Float) -> (Float, Float) { (r * sinf(turns * 2 * .pi), r * cosf(turns * 2 * .pi)) }
     for n in [3, 5, 8, 10, 12] {
         for i in 0..<n {
-            let (x, y) = at(WeaponWheel.sectorCenterTurns(i, count: n))
-            check(WeaponWheel.sector(dx: x, dy: y, count: n, deadzone: dz) == i, "n=\(n) centre of \(i)")
+            let (x, y) = at(RAVERadial.sectorCenterTurns(i, count: n))
+            check(RAVERadial.sector(dx: x, dy: y, count: n, deadzone: dz) == i, "n=\(n) centre of \(i)")
         }
     }
-    check(WeaponWheel.sector(dx: 0.01, dy: 0.02, count: 8, deadzone: dz) == -1, "inside the deadzone")
-    check(WeaponWheel.sector(dx: 0, dy: 0.08, count: 8, deadzone: dz) == 0, "12 o'clock")
-    check(WeaponWheel.sector(dx: 0.08, dy: 0, count: 8, deadzone: dz) == 2, "3 o'clock on 8 = sector 2")
-    check(WeaponWheel.sector(dx: -0.08, dy: 0.0001, count: 8, deadzone: dz) == 5 || WeaponWheel.sector(dx: -0.08, dy: 0.0001, count: 8, deadzone: dz) == 6, "9 o'clock")
+    check(RAVERadial.sector(dx: 0.01, dy: 0.02, count: 8, deadzone: dz) == -1, "inside the deadzone")
+    check(RAVERadial.sector(dx: 0, dy: 0.08, count: 8, deadzone: dz) == 0, "12 o'clock")
+    check(RAVERadial.sector(dx: 0.08, dy: 0, count: 8, deadzone: dz) == 2, "3 o'clock on 8 = sector 2")
+    check(RAVERadial.sector(dx: -0.08, dy: 0.0001, count: 8, deadzone: dz) == 5 || RAVERadial.sector(dx: -0.08, dy: 0.0001, count: 8, deadzone: dz) == 6, "9 o'clock")
     // Stickiness: just past sector 1's far edge (0.25 turns on 8) stays 1,
     // well past goes to 2.
     var (x, y) = at(0.25 + 0.01)
-    check(WeaponWheel.sector(dx: x, dy: y, count: 8, deadzone: dz) == 2, "fresh: past the edge is 2")
-    check(WeaponWheel.sector(dx: x, dy: y, count: 8, deadzone: dz, current: 1) == 1, "sticky: stays 1")
+    check(RAVERadial.sector(dx: x, dy: y, count: 8, deadzone: dz) == 2, "fresh: past the edge is 2")
+    check(RAVERadial.sector(dx: x, dy: y, count: 8, deadzone: dz, current: 1) == 1, "sticky: stays 1")
     (x, y) = at(0.25 + 0.03)
-    check(WeaponWheel.sector(dx: x, dy: y, count: 8, deadzone: dz, current: 1) == 2, "clearly into 2")
+    check(RAVERadial.sector(dx: x, dy: y, count: 8, deadzone: dz, current: 1) == 2, "clearly into 2")
     // Wrap: last sector stays armed just past 12 o'clock.
     (x, y) = at(0.005)
-    check(WeaponWheel.sector(dx: x, dy: y, count: 8, deadzone: dz, current: 7) == 7, "sticky across 12 o'clock")
-    check(WeaponWheel.sector(dx: x, dy: y, count: 8, deadzone: dz) == 0, "fresh across 12 o'clock")
+    check(RAVERadial.sector(dx: x, dy: y, count: 8, deadzone: dz, current: 7) == 7, "sticky across 12 o'clock")
+    check(RAVERadial.sector(dx: x, dy: y, count: 8, deadzone: dz) == 0, "fresh across 12 o'clock")
     print("sector picking: ok")
 }
 
@@ -96,7 +97,7 @@ do {
     var asked = 0
     func step(_ spread: Float, _ hand: SIMD3<Float>, now: Double, live: Bool = true, trigger: Bool = false,
               curl: Float = 0.08, list: [WeaponWheel.Entry]? = nil) -> WeaponWheel.Entry? {
-        g.update(live: live, spread: spread, middleCurl: curl, triggerHeld: trigger, grip: hand,
+        g.update(live: live, spread: spread, middleCurl: curl, blocked: trigger, grip: hand,
                  right: right, up: up, now: now, tuning: t, makeEntries: { asked += 1; return list ?? entries })
     }
     // Trigger held or a fist: no open.
@@ -118,8 +119,8 @@ do {
     _ = step(0.03, origin, now: 2); _ = step(0.03, origin + up * 0.06, now: 2.1)
     check(step(1, .zero, now: 2.2, live: false) == nil && !g.isOpen, "lost hand cancels")
     // Quick load (last sector, just left of 12 o'clock): needs the hold.
-    let loadDir = SIMD3<Float>(sinf(WeaponWheel.sectorCenterTurns(7, count: 8) * 2 * .pi),
-                               cosf(WeaponWheel.sectorCenterTurns(7, count: 8) * 2 * .pi), 0)
+    let loadDir = SIMD3<Float>(sinf(RAVERadial.sectorCenterTurns(7, count: 8) * 2 * .pi),
+                               cosf(RAVERadial.sectorCenterTurns(7, count: 8) * 2 * .pi), 0)
     _ = step(0.03, origin, now: 3); _ = step(0.03, origin + loadDir * 0.07, now: 3.1)
     check(g.selected == 7, "armed quick load")
     check((g.confirmProgress(now: 3.1 + WeaponWheel.quickLoadConfirmSeconds / 2) ?? 0) > 0.4, "confirm progress")
@@ -128,8 +129,8 @@ do {
     let load = step(0.10, origin + loadDir * 0.07, now: 4.1 + WeaponWheel.quickLoadConfirmSeconds + 0.01)
     check(load?.action == .quickLoad, "quick load held armed long enough commits")
     // Quick save (sector 6) needs its hold too.
-    let saveDir = SIMD3<Float>(sinf(WeaponWheel.sectorCenterTurns(6, count: 8) * 2 * .pi),
-                               cosf(WeaponWheel.sectorCenterTurns(6, count: 8) * 2 * .pi), 0)
+    let saveDir = SIMD3<Float>(sinf(RAVERadial.sectorCenterTurns(6, count: 8) * 2 * .pi),
+                               cosf(RAVERadial.sectorCenterTurns(6, count: 8) * 2 * .pi), 0)
     _ = step(0.03, origin, now: 4.5); _ = step(0.03, origin + saveDir * 0.07, now: 4.6)
     check(g.selected == 6, "armed quick save")
     check(step(0.10, origin + saveDir * 0.07, now: 4.7) == nil, "quick save released early does nothing")
@@ -166,19 +167,19 @@ do {
 
     // Arc layout: centred on the slot, each weapon at least minMemberTurns wide.
     for (entry, items) in [(1, 2), (2, 3), (6, 5)] {
-        let arc = WeaponWheel.memberArc(entry: entry, count: 7, items: items)
+        let arc = RAVERadial.memberArc(entry: entry, count: 7, items: items)
         let mid = arc.start + arc.item * Float(items) / 2
-        check(abs(mid - WeaponWheel.sectorCenterTurns(entry, count: 7)) < 1e-5, "arc centred on slot \(entry)")
-        check(arc.item >= WeaponWheel.minMemberTurns - 1e-6, "arc items wide enough")
+        check(abs(mid - RAVERadial.sectorCenterTurns(entry, count: 7)) < 1e-5, "arc centred on slot \(entry)")
+        check(arc.item >= RAVERadial.minMemberTurns - 1e-6, "arc items wide enough")
         for k in 0..<items {
             let t = (arc.start + arc.item * (Float(k) + 0.5)) * 2 * .pi
-            check(WeaponWheel.member(dx: sinf(t) * 0.15, dy: cosf(t) * 0.15, entry: entry, count: 7, items: items) == k,
+            check(RAVERadial.member(dx: sinf(t) * 0.15, dy: cosf(t) * 0.15, entry: entry, count: 7, items: items) == k,
                   "slot \(entry): centre of weapon \(k)")
         }
         // Overshooting the ends clamps.
         let before = (arc.start - 0.05) * 2 * .pi, after = (arc.start + arc.item * Float(items) + 0.05) * 2 * .pi
-        check(WeaponWheel.member(dx: sinf(before), dy: cosf(before), entry: entry, count: 7, items: items) == 0, "clamp start")
-        check(WeaponWheel.member(dx: sinf(after), dy: cosf(after), entry: entry, count: 7, items: items) == items - 1, "clamp end")
+        check(RAVERadial.member(dx: sinf(before), dy: cosf(before), entry: entry, count: 7, items: items) == 0, "clamp start")
+        check(RAVERadial.member(dx: sinf(after), dy: cosf(after), entry: entry, count: 7, items: items) == items - 1, "clamp end")
     }
 
     var g = WeaponWheelGesture()
@@ -187,10 +188,10 @@ do {
     let origin = SIMD3<Float>(0, 1.2, -0.4)
     func dir(_ turns: Float) -> SIMD3<Float> { SIMD3(sinf(turns * 2 * .pi), cosf(turns * 2 * .pi), 0) }
     func step(_ spread: Float, _ hand: SIMD3<Float>, now: Double) -> WeaponWheel.Entry? {
-        g.update(live: true, spread: spread, middleCurl: 0.08, triggerHeld: false, grip: hand,
+        g.update(live: true, spread: spread, middleCurl: 0.08, blocked: false, grip: hand,
                  right: right, up: up, now: now, tuning: t, makeEntries: { e })
     }
-    let heavyMid = WeaponWheel.sectorCenterTurns(2, count: 7)
+    let heavyMid = RAVERadial.sectorCenterTurns(2, count: 7)
     // Inner ring: release-to-pick unchanged.
     _ = step(0.03, origin, now: 0); _ = step(0.03, origin + dir(heavyMid) * 0.07, now: 0.1)
     check(g.selected == 2 && !g.expanded, "inside the rim: slot armed, not opened")
@@ -200,7 +201,7 @@ do {
     _ = step(0.03, origin, now: 1); _ = step(0.03, origin + dir(heavyMid) * 0.07, now: 1.1)
     _ = step(0.03, origin + dir(heavyMid) * 0.14, now: 1.2)
     check(g.expanded && g.memberSelected == 1, "past the rim opens the slot, middle weapon armed")
-    let arc = WeaponWheel.memberArc(entry: 2, count: 7, items: 3)
+    let arc = RAVERadial.memberArc(entry: 2, count: 7, items: 3)
     _ = step(0.03, origin + dir(arc.start + arc.item * 2.5) * 0.14, now: 1.3)
     check(g.expanded && g.selected == 2 && g.memberSelected == 2, "sliding along the arc arms the last weapon")
     let v = g.view(right: right, up: up, now: 1.3)
@@ -214,7 +215,7 @@ do {
     _ = step(0.03, origin + dir(heavyMid) * 0.07, now: 2.4); check(!g.expanded && g.selected == 2, "folds inside the rim")
     check(step(0.10, origin + dir(heavyMid) * 0.07, now: 2.5)?.action == .weapon("weapon_shotgun"), "folded: slot pick")
     // A one-weapon slot never opens.
-    let loneMid = WeaponWheel.sectorCenterTurns(0, count: 7)
+    let loneMid = RAVERadial.sectorCenterTurns(0, count: 7)
     _ = step(0.03, origin, now: 3); _ = step(0.03, origin + dir(loneMid) * 0.15, now: 3.1)
     check(g.selected == 0 && !g.expanded, "one weapon: nothing opens")
     check(step(0.10, origin + dir(loneMid) * 0.15, now: 3.2)?.action == .weapon("weapon_crowbar"), "one weapon: picks it")
@@ -246,7 +247,7 @@ do {
     _ = poll(true, 0, 0, now: 2)
     check(poll(false, 0, 0, now: 2.1) == nil, "release with nothing armed cancels")
     // Quick load (sector 7 of 8) needs its hold.
-    let t7 = WeaponWheel.sectorCenterTurns(7, count: 8) * 2 * .pi
+    let t7 = RAVERadial.sectorCenterTurns(7, count: 8) * 2 * .pi
     _ = poll(true, 0, 0, now: 3); _ = poll(true, sinf(t7), cosf(t7), now: 3.1)
     check(w.selected == 7 && (w.confirmProgress(now: 3.1) ?? -1) == 0, "quick load armed, hold starts")
     check(poll(false, 0, 0, now: 3.2) == nil, "quick load released early does nothing")

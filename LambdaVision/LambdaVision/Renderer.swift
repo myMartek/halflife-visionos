@@ -1595,9 +1595,10 @@ actor Renderer {
     private var recenterPending = false
     private var lastHeadSample: (pos: SIMD3<Float>, yaw: Float, time: Double)? = nil
 
-    // Finger-gun trigger state (render thread): true while +attack is held via
-    // the index-curl gesture, so we only send +attack/-attack on transitions.
-    private var fireGestureDown = false
+    // Finger-gun trigger state (render thread): RAVEFingerGunTrigger holds +attack
+    // via the index-curl gesture, so we only send +attack/-attack on transitions.
+    private var fingerGun = RAVEFingerGunTrigger()
+    private var fireGestureDown: Bool { fingerGun.isFiring }
 
     // Thumb gesture state (render thread): the reload hold and the
     // thumb-to-middle-finger alt-fire (ThumbGestures). reloadRingProgress is
@@ -2863,7 +2864,7 @@ actor Renderer {
                 live: wheelHand != nil && wheelHead != nil,
                 spread: wheelHand?.pinchAllSpread ?? 1,
                 middleCurl: wheelHand?.middleCurlM ?? 0,
-                triggerHeld: fireGestureDown,
+                blocked: fireGestureDown,
                 grip: wheelHand?.worldGrip ?? .zero,
                 right: wheelHead.map { SIMD3($0.columns.0.x, $0.columns.0.y, $0.columns.0.z) } ?? SIMD3(1, 0, 0),
                 up: wheelHead.map { SIMD3($0.columns.1.x, $0.columns.1.y, $0.columns.1.z) } ?? SIMD3(0, 1, 0),
@@ -2890,19 +2891,13 @@ actor Renderer {
             // or the hand sample is gone — so a lost hand mid-trigger can't
             // leave fire stuck on. Edge-only console commands, so this costs a
             // worker round-trip only on a press/release, not every frame.
-            var wantFire = fireGestureDown
-            if gesturesLive,
-               !weaponMenuOpen, !gunHandBusy, let hand = handSample {
-                Renderer.aimDiag.indexExt = hand.indexExtension
-                if hand.indexExtension < Renderer.fireCurlOn { wantFire = true }
-                else if hand.indexExtension > Renderer.fireCurlOff { wantFire = false }
-                // else: within the hysteresis band — hold the current state.
-            } else {
-                wantFire = false
-            }
-            if wantFire != fireGestureDown {
-                fireGestureDown = wantFire
-                _ = (wantFire ? "+attack" : "-attack").withCString { lambda_gl_worker_cmd($0) }
+            let fireHand = gesturesLive && !weaponMenuOpen && !gunHandBusy ? handSample : nil
+            if let hand = fireHand { Renderer.aimDiag.indexExt = hand.indexExtension }
+            let fireEdge = fingerGun.update(
+                indexExtension: fireHand?.indexExtension, allowed: fireHand != nil,
+                tuning: .init(pullBelow: Renderer.fireCurlOn, releaseAbove: Renderer.fireCurlOff))
+            if fireEdge != .steady {
+                _ = (fireEdge == .began ? "+attack" : "-attack").withCString { lambda_gl_worker_cmd($0) }
             }
             Renderer.aimDiag.gestureOn = Renderer.gestureInputEnabled
             Renderer.aimDiag.fireGesture = fireGestureDown

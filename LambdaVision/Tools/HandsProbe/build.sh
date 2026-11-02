@@ -2,9 +2,11 @@
 # Checks the hand-tracking gesture logic on the Mac against the app's own
 # sources: the weapon wheel's layout and gesture (WeaponWheel.swift), the
 # long-jump button timing (JumpSequencer.swift), the reload and alt-fire
-# thumb gestures (ThumbGestures.swift), the HUD icons decoded
-# from the real game sprites (HUDIcon.swift) and the input-mode handoff
-# (InputMode.swift).
+# thumb gestures, the HUD icons decoded from the real game sprites
+# (HUDIcon.swift) and the input-mode handoff. The wheel's layout and gesture, the
+# thumb gestures and the input mode are RAVEEngine's RAVEInput now, built here
+# from ../RAVEEngine by ../rave-input-module.sh; the app's own side (what is on
+# the wheel, the aliases) is compiled verbatim.
 #
 #   ./build.sh             run every check
 #   ./build.sh --ascii     also draw each Half-Life icon as text
@@ -20,8 +22,9 @@ app="$repo/LambdaVision/LambdaVision"
 out="$repo/build/hands-probe"
 mkdir -p "$out"
 
-swiftc -O \
-    "$app/WeaponWheel.swift" "$app/JumpSequencer.swift" "$app/ThumbGestures.swift" \
+"$here/../rave-input-module.sh" "$out/rave"
+swiftc -O -I "$out/rave" -L "$out/rave" -lRAVEInput \
+    "$app/WeaponWheel.swift" "$app/JumpSequencer.swift" "$app/RAVEInputAliases.swift" \
     "$app/HUDIcon.swift" "$app/InputMode.swift" \
     "$here/main.swift" -o "$out/probe"
 

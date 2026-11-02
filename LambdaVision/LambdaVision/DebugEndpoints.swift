@@ -73,6 +73,7 @@ import DebugTraceServer
 import Network
 import os
 import UIKit
+import RAVEInput
 #endif
 
 /// Settings › Developer › Debug server.

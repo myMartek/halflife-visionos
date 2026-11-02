@@ -22,6 +22,7 @@
 //
 
 import SwiftUI
+import RAVEInput
 
 struct SettingsView: View {
     static let windowID = "settings"

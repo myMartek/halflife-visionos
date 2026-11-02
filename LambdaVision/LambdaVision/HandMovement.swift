@@ -116,10 +116,12 @@ nonisolated final class HandMovement {
     nonisolated(unsafe) static var swingJumpHold: TimeInterval = 0.25
 
     private var pinchDetector = RAVEPinchDetector(tuning: .clutch)
-    private var swinger = RAVEArmSwinger()
-    private var swing = RAVEArmSwingOutput()
+    /// The arm swing as RAVEInput's opt-in policy: on here by default (the
+    /// Settings flag below turns it off), where a game that never sets it gets none.
+    private var locomotion = RAVEArmSwingLocomotion(isEnabled: true)
+    private var swing: RAVEArmSwingOutput { locomotion.output }
     /// The off hand was a fist on the last swing update. See gunHandBusy.
-    private var offHandFist = false
+    private var offHandFist: Bool { locomotion.partnerIsFist }
     private var gunBusyUntil: TimeInterval = 0
     private var swingJumpUntil: TimeInterval = 0
     private var joystick = RAVEHandJoystick(
@@ -156,21 +158,14 @@ nonisolated final class HandMovement {
         }
         // A held pinch clutch owns locomotion outright; the swing has to
         // engage from scratch once it lets go.
-        guard active, HandMovement.armSwingEnabled, !clutchHeld else {
-            swinger.reset()
-            swing = RAVEArmSwingOutput()
-            offHandFist = false
-            publishSwingDiag()
-            return
-        }
-        swinger.tuning = RAVEArmSwingTuning().scaled(sensitivity: HandMovement.armSwingSensitivity)
-        swinger.direction = HandMovement.armSwingFollowsHands ? .hands : .head
-        let l = sample(left), r = sample(right)
-        swing = swinger.update(left: l, right: r, headPosition: headPos,
-                               basis: RAVEPlanarBasis(forward: headForward, right: headRight),
-                               now: now)
-        let off = Renderer.dominantHandIsLeft ? r : l
-        offHandFist = off.map { $0.curledFingerCount(threshold: fistCurl) >= 3 } ?? false
+        locomotion.isEnabled = HandMovement.armSwingEnabled
+        locomotion.sensitivity = HandMovement.armSwingSensitivity
+        locomotion.followsHands = HandMovement.armSwingFollowsHands
+        locomotion.fistCurlThreshold = fistCurl
+        locomotion.update(active: active && !clutchHeld,
+                          left: sample(left), right: sample(right), headPosition: headPos,
+                          basis: RAVEPlanarBasis(forward: headForward, right: headRight),
+                          gunHand: Renderer.dominantHandIsLeft ? .left : .right, now: now)
         publishSwingDiag()
     }
 
@@ -184,8 +179,7 @@ nonisolated final class HandMovement {
     /// while the gun hand aims.
     func gunHandBusy(now: TimeInterval) -> Bool {
         guard HandMovement.armSwingEnabled else { return false }
-        let gunSwinging = Renderer.dominantHandIsLeft ? swing.leftSwinging : swing.rightSwinging
-        if swing.engaged ? gunSwinging : offHandFist {
+        if locomotion.wantsHand(Renderer.dominantHandIsLeft ? .left : .right) {
             gunBusyUntil = now + HandMovement.swingFireHoldoff
             return true
         }
@@ -322,8 +316,7 @@ nonisolated final class HandMovement {
             return useHeld ? rayDir : nil
         }
         // The pinch took over: the swing lets go now, not on the next update.
-        swinger.reset()
-        swing = RAVEArmSwingOutput()
+        locomotion.reset()
         swingJumpUntil = 0
 
         if onTrain {
@@ -437,9 +430,7 @@ nonisolated final class HandMovement {
     /// device may have written since. The input mode leaving hands calls it
     /// (InputHandoff); `poll` with `active == false` then keeps it quiet.
     func releaseAll() {
-        swinger.reset()
-        swing = RAVEArmSwingOutput()
-        offHandFist = false
+        locomotion.reset()
         swingJumpUntil = 0
         gunBusyUntil = 0
         fullReset()

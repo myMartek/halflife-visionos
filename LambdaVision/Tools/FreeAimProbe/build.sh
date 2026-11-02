@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the keyboard/mouse/gamepad free-aim zone on the Mac against the app's
-# own source (FreeAim.swift and LazyViewFollower.swift, compiled verbatim):
+# own source (FreeAim.swift and LazyViewFollower.swift, compiled verbatim, with the
+# mouse smoothing from RAVEEngine's RAVEInput):
 # offset, overflow into body yaw, pitch clamping, the ellipse, the recentre,
 # the head anchor's lazy follow, the engine offset and the gun transform.
 #
@@ -14,5 +15,8 @@ app="$repo/LambdaVision/LambdaVision"
 out="$repo/build/free-aim-probe"
 mkdir -p "$out"
 
-swiftc -O "$app/FreeAim.swift" "$app/LazyViewFollower.swift" "$app/MouseSmoothing.swift" "$here/main.swift" -o "$out/probe"
+"$here/../rave-input-module.sh" "$out/rave"
+swiftc -O -I "$out/rave" -L "$out/rave" -lRAVEInput \
+    "$app/FreeAim.swift" "$app/LazyViewFollower.swift" "$app/RAVEInputAliases.swift" \
+    "$here/main.swift" -o "$out/probe"
 "$out/probe" "$@"

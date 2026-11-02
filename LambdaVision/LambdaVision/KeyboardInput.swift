@@ -11,43 +11,39 @@
 //  (Lambda_Bridge). Z/X stay app-side as snap turn (not an HL concept).
 //  Controllers are configured via visionOS System Settings.
 //
+//  The GCKeyboard attachment, the held keys, shift, the in-use test and the
+//  US-layout ASCII table are RAVEInput's (RAVEKeyboardSource, RAVEKeyCharacters).
+//  What is left here is Half-Life: the engine's key numbers for the keys that
+//  are not printable, and what a key does in game.
+//
 
 import GameController
 import QuartzCore
+import RAVEInput
 
 @MainActor
 final class KeyboardInput {
     static let shared = KeyboardInput()
-    private var observer: NSObjectProtocol?
-    private var disconnectObserver: NSObjectProtocol?
 
-    // Shift state, tracked for character shifting. Touched from the (possibly
-    // off-main) GameController handler; a plain bool with benign tearing.
-    nonisolated(unsafe) private static var shiftDown = false
-
-    // Keyboard activity, read by the render thread to stand the hand
-    // gestures down: hands resting on the keys read as pinches, fists and
-    // pokes (a phantom +use, a crouch that drops WASD to a walk). Same
-    // benign-tearing scalars as shiftDown.
-    nonisolated(unsafe) private static var keysDown = Set<GCKeyCode>()
-    nonisolated(unsafe) private static var lastKeyTime: TimeInterval = -.infinity
-    /// How long after the last key event the keyboard still counts as in use.
-    nonisolated static let idleSeconds: TimeInterval = 4
+    /// The keyboard. Read by the render thread to stand the hand gestures down:
+    /// hands resting on the keys read as pinches, fists and pokes (a phantom
+    /// +use, a crouch that drops WASD to a walk).
+    nonisolated static let source = RAVEKeyboardSource(clock: { CACurrentMediaTime() })
 
     /// A key is held, or one was pressed or released in the last few seconds.
     nonisolated static func inUse(now: TimeInterval) -> Bool {
-        !keysDown.isEmpty || now - lastKeyTime < idleSeconds
+        source.isInUse(now: now)
     }
 
     /// Release every key the engine was told is down, and the mouse buttons:
     /// the input mode left the keyboard and mouse (InputHandoff). The keys
-    /// stay in `keysDown` (they may still be physically held); the engine
+    /// stay held in the source (they may still be physically held); the engine
     /// ignores the real release that follows, for a key it already let go.
     /// On the main queue, where GameController delivers key changes.
     nonisolated static func releaseHeld() {
         DispatchQueue.main.async {
-            for code in keysDown {
-                if let keynum = baseChar(for: code) ?? specialKeynum(for: code) {
+            for code in source.heldKeys {
+                if let keynum = RAVEKeyCharacters.base(for: code) ?? specialKeynum(for: code) {
                     lambda_key_event(Int32(keynum), 0)
                 }
             }
@@ -56,30 +52,9 @@ final class KeyboardInput {
     }
 
     func start() {
-        if let kb = GCKeyboard.coalesced { attach(kb) }
-        observer = NotificationCenter.default.addObserver(
-            forName: .GCKeyboardDidConnect, object: nil, queue: .main) { note in
-                if let kb = note.object as? GCKeyboard {
-                    Task { @MainActor in KeyboardInput.shared.attach(kb) }
-                }
-            }
-        // The last keyboard going away (and no mouse) hands the input mode
-        // back to the hands.
-        disconnectObserver = NotificationCenter.default.addObserver(
-            forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { _ in
-                if GCKeyboard.coalesced == nil, !MouseInput.connected {
-                    InputModeState.deviceGone(.keyboardMouse)
-                }
-            }
-        MouseInput.shared.start()
-    }
-
-    private func attach(_ kb: GCKeyboard) {
-        guard let input = kb.keyboardInput else { return }
-        input.keyChangedHandler = { _, _, code, pressed in
-            if pressed { KeyboardInput.keysDown.insert(code) } else { KeyboardInput.keysDown.remove(code) }
-            KeyboardInput.lastKeyTime = CACurrentMediaTime()
-            InputModeState.deviceUsed(.keyboardMouse, now: KeyboardInput.lastKeyTime)
+        let source = Self.source
+        source.onKey = { code, pressed in
+            InputModeState.deviceUsed(.keyboardMouse, now: CACurrentMediaTime())
 
             // Snap turn (Z/X): an exact yaw step, not an HL bind. Only in
             // game: in the console or the menu they are letters.
@@ -89,80 +64,27 @@ final class KeyboardInput {
                 return
             }
 
-            if code == .leftShift || code == .rightShift {
-                KeyboardInput.shiftDown = pressed
-            }
-
-            if let base = KeyboardInput.baseChar(for: code) {
+            if let base = RAVEKeyCharacters.base(for: code) {
                 lambda_key_event(Int32(base), pressed ? 1 : 0)
                 if pressed {
-                    let ch = KeyboardInput.shiftDown
-                        ? (KeyboardInput.shiftedChar(for: code) ?? base) : base
+                    let ch = RAVEKeyCharacters.character(for: code, shift: Self.source.shiftHeld) ?? base
                     lambda_char_event(Int32(ch))
                 }
-            } else if let keynum = KeyboardInput.specialKeynum(for: code) {
+            } else if let keynum = Self.specialKeynum(for: code) {
                 lambda_key_event(Int32(keynum), pressed ? 1 : 0)
             }
         }
-    }
-
-    // Printable keys → unshifted ASCII. This doubles as the xash keynum
-    // (keydefs.h: "normal keys should be passed as lowercased ascii").
-    nonisolated private static func baseChar(for code: GCKeyCode) -> Int? {
-        switch code {
-        case .keyA: return 97; case .keyB: return 98; case .keyC: return 99
-        case .keyD: return 100; case .keyE: return 101; case .keyF: return 102
-        case .keyG: return 103; case .keyH: return 104; case .keyI: return 105
-        case .keyJ: return 106; case .keyK: return 107; case .keyL: return 108
-        case .keyM: return 109; case .keyN: return 110; case .keyO: return 111
-        case .keyP: return 112; case .keyQ: return 113; case .keyR: return 114
-        case .keyS: return 115; case .keyT: return 116; case .keyU: return 117
-        case .keyV: return 118; case .keyW: return 119; case .keyX: return 120
-        case .keyY: return 121; case .keyZ: return 122
-        case .one: return 49; case .two: return 50; case .three: return 51
-        case .four: return 52; case .five: return 53; case .six: return 54
-        case .seven: return 55; case .eight: return 56; case .nine: return 57
-        case .zero: return 48
-        case .spacebar: return 32
-        case .hyphen: return 45; case .equalSign: return 61
-        case .openBracket: return 91; case .closeBracket: return 93
-        case .backslash: return 92; case .semicolon: return 59
-        case .quote: return 39; case .graveAccentAndTilde: return 96
-        case .comma: return 44; case .period: return 46; case .slash: return 47
-        default: return nil
+        // The last keyboard going away (and no mouse) hands the input mode
+        // back to the hands.
+        source.onConnectionChange = { connected in
+            MainActor.assumeIsolated {
+                if !connected, !MouseInput.connected {
+                    InputModeState.deviceGone(.keyboardMouse)
+                }
+            }
         }
-    }
-
-    // Shifted (US-layout) character for text entry.
-    nonisolated private static func shiftedChar(for code: GCKeyCode) -> Int? {
-        // Letters: uppercase = lowercase − 32.
-        if let base = baseChar(for: code), base >= 97, base <= 122 {
-            return base - 32
-        }
-        switch code {
-        case .one: return 33   // !
-        case .two: return 64   // @
-        case .three: return 35 // #
-        case .four: return 36  // $
-        case .five: return 37  // %
-        case .six: return 94   // ^
-        case .seven: return 38 // &
-        case .eight: return 42 // *
-        case .nine: return 40  // (
-        case .zero: return 41  // )
-        case .hyphen: return 95      // _
-        case .equalSign: return 43   // +
-        case .openBracket: return 123  // {
-        case .closeBracket: return 125 // }
-        case .backslash: return 124  // |
-        case .semicolon: return 58   // :
-        case .quote: return 34       // "
-        case .graveAccentAndTilde: return 126 // ~
-        case .comma: return 60       // <
-        case .period: return 62      // >
-        case .slash: return 63       // ?
-        default: return nil
-        }
+        source.start()
+        MouseInput.shared.start()
     }
 
     // Non-printable keys → xash keynums (engine keydefs.h).
