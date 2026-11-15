@@ -28,9 +28,21 @@ struct ContentView: View {
     @State private var deviceStatus: String = "—"
     @State private var iosurfaceStatus: String = "—"
     @State private var engineStatus: String = "—"
+    /// The launcher's own page instead of the start front (AVPPlayStartFront).
+    @State private var showLauncher = false
+
+    /// The start front stands in for the launcher whenever a game is chosen.
+    private var showsFront: Bool {
+        let library = appModel.library
+        return !showLauncher && library.scan != nil && !library.games.isEmpty && library.selectedGame != nil
+    }
 
     var body: some View {
         NavigationStack {
+            Group {
+            if showsFront, let game = appModel.library.selectedGame {
+                AVPPlayStartFront(game: game) { showLauncher = true }
+            } else {
             ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if let message = appModel.engineFailureMessage {
@@ -90,6 +102,16 @@ struct ContentView: View {
             .padding(28)
             }
             .toolbar {
+                if appModel.library.selectedGame != nil {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            showLauncher = false
+                        } label: {
+                            Label(avT("Back", "Zurück"), systemImage: "chevron.left")
+                        }
+                        .help(avT("Back to the start", "Zurück zum Start"))
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showImporter = true
@@ -115,6 +137,8 @@ struct ContentView: View {
                     }
                     .help("Settings")
                 }
+            }
+            }
             }
             // The server runs exactly as long as this sheet is up.
             .sheet(isPresented: $showWiFi) {
@@ -149,6 +173,14 @@ struct ContentView: View {
                 Task { await appModel.warmUp() }
             }
             .onChange(of: appModel.immersiveSpaceState) { appModel.refreshSaves() }
+            // As in AVP Play's other games: the window goes once the game's
+            // picture is up (it is opened again with the app). Back on the
+            // front for then.
+            .onChange(of: appModel.launcher.isRunning) { _, running in
+                guard running else { return }
+                showLauncher = false
+                dismissWindow(id: "main")
+            }
             // A settings preset opened from AirDrop or Files.
             .alert("Preset added", isPresented: Binding(
                 get: { appModel.presets.openedPreset != nil },

@@ -1,0 +1,8 @@
+{
+ "comment": "The three Swift packages LambdaVision links by relative path (../../<name> from LambdaVision/), at the commits this state of the toolchain was built and played with. run.sh fetches exactly these into the build workspace.",
+ "packages": [
+  {"name": "RAVESDK", "repository": "https://github.com/illixion/RAVESDK", "commit": "e9b063d2e07de9ad7c787ebb0d6eb4964832740b"},
+  {"name": "RAVEEngine", "repository": "https://github.com/illixion/RAVEEngine", "commit": "5bb2ae13915842a253ddd8b07f9dc142272220f8"},
+  {"name": "DebugTrace", "repository": "https://github.com/illixion/DebugTrace", "commit": "b1d1d0ece1f9ce5fee095ed5289fbe431385e136"}
+ ]
+}

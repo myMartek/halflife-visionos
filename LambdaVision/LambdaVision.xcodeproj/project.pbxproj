@@ -348,7 +348,10 @@
 					"$(SRCROOT)/Vendor/angle/libANGLE.a",
 					"-Wl,-export_dynamic",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.illixion.LambdaVision;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(LAMBDA_DISPLAY_NAME)";
+				LAMBDA_BUNDLE_ID = com.illixion.LambdaVision;
+				LAMBDA_DISPLAY_NAME = LambdaVision;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LAMBDA_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "xros xrsimulator";
@@ -404,7 +407,10 @@
 					"$(SRCROOT)/Vendor/angle/libANGLE.a",
 					"-Wl,-export_dynamic",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.illixion.LambdaVision;
+				INFOPLIST_KEY_CFBundleDisplayName = "$(LAMBDA_DISPLAY_NAME)";
+				LAMBDA_BUNDLE_ID = com.illixion.LambdaVision;
+				LAMBDA_DISPLAY_NAME = LambdaVision;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LAMBDA_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "xros xrsimulator";

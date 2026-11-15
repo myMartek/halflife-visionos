@@ -45,3 +45,9 @@ LambdaVision/Vendor/.prebuilts-fetch.*/
 # Chapter screenshots of the player's own game, for local builds only
 # (Launcher/ChapterArt looks them up in Previews/); not ours to ship.
 LambdaVision/LambdaVision/Previews/chapter-*
+
+# AVP Play's toolchain adapter (tools/avpplay_toolchain): the manifest it writes for one state, the pictures AVP Play
+# puts beside it, its build links, and the start picture run.sh copies into the app (the player's own).
+/tools/avpplay_toolchain/toolchain.json
+/tools/avpplay_toolchain/visionos/Assets.xcassets/
+LambdaVision/LambdaVision/AVPPlay/StartHero.png
