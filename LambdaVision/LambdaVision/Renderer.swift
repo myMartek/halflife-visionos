@@ -1181,6 +1181,32 @@ actor Renderer {
         return make(fwd, back)
     }
 
+    /// A hand holding a PS VR2 Sense controller, Apple world: the wrist, where
+    /// the fingers point, the back of the hand and an elbow placed behind and
+    /// below. The gun hand takes the frame its gun is aimed with
+    /// (senseHandSample), so the body's hand and the gun agree; the other hand
+    /// holds its controller like a pistol too. Hand tracking loses hands that
+    /// close around a controller, so the body's arms and the HEV holograms
+    /// follow the controllers instead while they are held.
+    private func senseArm(left: Bool) -> (wrist: SIMD3<Float>, forward: SIMD3<Float>, back: SIMD3<Float>,
+                                          elbow: SIMD3<Float>)? {
+        let side: SenseControllers.Side = left ? .left : .right
+        guard SenseControllers.shared.held(side) else { return nil }
+        let fwd: SIMD3<Float>, back: SIMD3<Float>, wrist: SIMD3<Float>
+        if left == Renderer.dominantHandIsLeft {
+            guard let s = senseHandSample(headTransform: matrix_identity_float4x4) else { return nil }
+            fwd = s.worldForward; back = s.worldUp; wrist = s.worldGrip
+        } else {
+            let t = Renderer.framePresentTime > 0 ? Renderer.framePresentTime : CACurrentMediaTime()
+            guard let st = SenseControllers.shared.state(side, at: t), st.tracked else { return nil }
+            fwd = st.forward
+            back = simd_normalize(left ? -st.right : st.right)
+            wrist = st.grip - fwd * Renderer.senseWristBack
+        }
+        let elbow = wrist - fwd * 0.25 + SIMD3<Float>(0, -0.07, 0)
+        return (wrist, fwd, back, elbow)
+    }
+
     /// The dominant hand as a Bip01 hand frame in GoldSrc world (inches,
     /// Z-up): X along the fingers, +Y out of the palm, at the wrist. The same
     /// frame the avatar's hand bone is given, so a gun pinned to either sits
@@ -1555,6 +1581,11 @@ actor Renderer {
     /// ARKit's hand skeleton carries as the far end of the forearm.
     private func avatarWrist(_ hand: HandAnchor?, left: Bool)
         -> (position: SIMD3<Float>, rotation: simd_quatf, elbow: SIMD3<Float>)? {
+        if let a = senseArm(left: left) {
+            return (studioPoint(a.wrist),
+                    AvatarRig.handRotation(forward: studioDirection(a.forward), back: studioDirection(a.back)),
+                    studioPoint(a.elbow))
+        }
         guard handTracking.state == .running, let hand, hand.isTracked,
               let skel = hand.handSkeleton else { return nil }
         let handT = hand.originFromAnchorTransform
@@ -1577,6 +1608,12 @@ actor Renderer {
     /// One tracked arm for the HEV holograms, Apple world. Separate from
     /// sampleDominantHand, which counts aim diagnostics on every call.
     private func hudArm(left: Bool) -> HEVHUD.Arm? {
+        if let a = senseArm(left: left) {
+            // across = forward × back, the index → little side (as below).
+            let across = simd_normalize(simd_cross(a.forward, a.back))
+            return HEVHUD.Arm(wrist: a.wrist, elbow: a.elbow, forward: a.forward, back: a.back,
+                              inward: left ? across : -across)
+        }
         guard handTracking.state == .running,
               let hand = left ? handTracking.latestAnchors.leftHand : handTracking.latestAnchors.rightHand,
               hand.isTracked, let skel = hand.handSkeleton else { return nil }
