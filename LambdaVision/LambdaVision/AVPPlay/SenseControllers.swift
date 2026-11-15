@@ -62,6 +62,12 @@ nonisolated final class SenseControllers: @unchecked Sendable {
     static let staleAfter: Double = 0.25
     /// Predicted no further ahead than this (Klepton's cap).
     static let predictMax: Double = 0.050
+    /// The aim space's forward points along the controller's body, well above
+    /// where a hand holding it like a pistol points: turned down by this much
+    /// (degrees) about the controller's right axis. 45 from the first run on
+    /// device ("the gun is tilted 45 degrees up"); Klepton needed about 40 for
+    /// Beat Saber's hilts.
+    nonisolated(unsafe) static var aimPitchDown: Float = 45
 
     private let lock = NSLock()
     private var anchors: [Side: AccessoryAnchor] = [:]
@@ -100,6 +106,7 @@ nonisolated final class SenseControllers: @unchecked Sendable {
     func start() {
         guard !started else { return }
         started = true
+        SenseLog.write("---- app start")
         guard AccessoryTrackingProvider.isSupported else {
             AppLog.input.log("[Sense] accessory tracking is not supported here")
             return
@@ -133,6 +140,8 @@ nonisolated final class SenseControllers: @unchecked Sendable {
             let s = Self.side(of: c) ?? (bySide[.right] == nil ? .right : .left)
             bySide[s] = c
             c.input.inputStateQueueDepth = 1
+            let p = c.physicalInputProfile
+            SenseLog.write("connected \(c.vendorName ?? "?") as \(s == .left ? "left" : "right"): buttons \(p.buttons.keys.sorted()) axes \(p.axes.keys.sorted()) dpads \(p.dpads.keys.sorted())")
         }
         lock.lock()
         controllers = bySide
@@ -205,6 +214,9 @@ nonisolated final class SenseControllers: @unchecked Sendable {
 
         if let s = controller.input.nextInputState() {
             let b = s.buttons, ax = s.axes, dp = s.dpads
+            for el in b where el.pressedInput.isPressed {
+                for n in el.aliases { SenseLog.notePress(n, side: side) }
+            }
             Self.readButtons(pressed: { b[$0]?.pressedInput.isPressed ?? false },
                              value: { b[$0]?.pressedInput.value ?? 0 },
                              axis: { ax[$0]?.absoluteInput?.value ?? 0 },
@@ -227,8 +239,11 @@ nonisolated final class SenseControllers: @unchecked Sendable {
                 ? a.coordinateSpace(for: .grip, correction: .rendered).ancestorFromSpaceTransformFloat().matrix
                 : base
             st.aimOrigin = SIMD3(aim.columns.3.x, aim.columns.3.y, aim.columns.3.z)
-            st.forward = simd_normalize(-SIMD3(aim.columns.2.x, aim.columns.2.y, aim.columns.2.z))
-            st.up = simd_normalize(SIMD3(aim.columns.1.x, aim.columns.1.y, aim.columns.1.z))
+            let f = simd_normalize(-SIMD3(aim.columns.2.x, aim.columns.2.y, aim.columns.2.z))
+            let u = simd_normalize(SIMD3(aim.columns.1.x, aim.columns.1.y, aim.columns.1.z))
+            let r = Self.aimPitchDown * .pi / 180
+            st.forward = simd_normalize(f * cosf(r) - u * sinf(r))
+            st.up = simd_normalize(u * cosf(r) + f * sinf(r))
             st.right = simd_normalize(SIMD3(aim.columns.0.x, aim.columns.0.y, aim.columns.0.z))
             st.grip = SIMD3(grip.columns.3.x, grip.columns.3.y, grip.columns.3.z)
         } else {
@@ -297,4 +312,36 @@ nonisolated final class SenseControllers: @unchecked Sendable {
 private struct UncheckedController: @unchecked Sendable {
     let value: GCController
     init(_ value: GCController) { self.value = value }
+}
+
+/// What the controllers report, in Documents/sense-log.txt (readable from the
+/// Mac with devicectl): the element names each one has when it connects, and
+/// each element the first time it is pressed. A name this hardware does not
+/// publish reads as a button nobody pressed, with no other symptom; this is
+/// what tells the two apart. Bounded: one line per controller and per name.
+nonisolated enum SenseLog {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var seen = Set<String>()
+    private static let url: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("sense-log.txt")
+
+    static func notePress(_ name: String, side: SenseControllers.Side) {
+        let key = (side == .left ? "L " : "R ") + name
+        lock.lock()
+        let new = seen.insert(key).inserted
+        lock.unlock()
+        if new { write("first press: \(key)") }
+    }
+
+    static func write(_ line: String) {
+        guard let url else { return }
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let data = Data("\(stamp) \(line)\n".utf8)
+        lock.lock(); defer { lock.unlock() }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile(); h.write(data); try? h.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
 }

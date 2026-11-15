@@ -10,8 +10,7 @@
 //  Layout (gun hand = the dominant hand of Settings › Input; with the default
 //  right-handed setting, "gun" is the right controller and "other" the left):
 //
-//    gun trigger          fire (+attack); in the game's menu: click where the
-//                         controller points
+//    gun trigger          fire (+attack)
 //    other trigger        alternate fire (+attack2)
 //    gun grip             use (+use)
 //    other grip           walk slowly (+speed)
@@ -26,6 +25,10 @@
 //    gun stick click      last weapon
 //    Options (right)      the game's menu
 //    Create (left)        tap: quick save, hold one second: quick load
+//
+//  In the game's menu: either stick moves between the items, Cross (or the
+//  gun trigger) chooses, Circle or Options goes back; with the gun trigger
+//  pulled part of the way the controller points, and the full pull clicks.
 //
 //  The controllers keep the input mode on hands (they are the hands' stand-in),
 //  so the weapon stays in the hand and shots go along the controller.
@@ -90,17 +93,32 @@ nonisolated final class SenseInput {
         otherTriggerDown = otherTriggerDown ? o.trigger > Self.triggerOff : o.trigger > Self.triggerOn
 
         if menuUp {
-            // The menu: the gun controller points, its trigger clicks once per pull.
+            // The menu, like a gamepad: either stick moves between the items
+            // (held, it repeats), Cross or the gun trigger chooses, Circle or
+            // Options goes back. With the gun trigger pulled part of the way
+            // the controller points instead, and the full pull clicks where
+            // it points.
             releaseAll()
-            if gun != nil, g.tracked, let (x, y) = menuCursor(g.forward) {
+            let pointing = gun != nil && g.tracked && g.trigger > 0.12
+            if pointing, let (x, y) = menuCursor(g.forward) {
                 lambda_menu_set_cursor(Int32(x), Int32(y))
+                pointedInMenu = true
                 if edges.pressed("menuClick", gunTriggerDown) { lambda_menu_click() }
             } else {
-                _ = edges.pressed("menuClick", gunTriggerDown)
+                if edges.pressed("menuClick", gunTriggerDown), !pointedInMenu { key(K.enter) }
+                if !gunTriggerDown { pointedInMenu = false }
             }
-            if edges.pressed("escape", g.menu) { cmd("escape") }
+            let stick = simd_length(g.stick) > simd_length(o.stick) ? g.stick : o.stick
+            menuRepeat(stick.y > 0.6, K.up, now: now)
+            menuRepeat(stick.y < -0.6, K.down, now: now)
+            menuRepeat(stick.x < -0.6, K.left, now: now)
+            menuRepeat(stick.x > 0.6, K.right, now: now)
+            if edges.pressed("menuEnter", g.primary || o.primary) { key(K.enter) }
+            if edges.pressed("menuBack", g.secondary || o.secondary) { key(K.escape) }
+            if edges.pressed("escape", g.menu) { key(K.escape) }
             return
         }
+        repeatAt.removeAll()
         _ = edges.pressed("menuClick", gunTriggerDown)
         if typing { releaseAll(); return }
 
@@ -142,6 +160,31 @@ nonisolated final class SenseInput {
         if edges.pressed("lastinv", g.stickClick) { cmd("lastinv") }
         if edges.pressed("escape", g.menu) { cmd("escape") }
         quickSaveLoad(o.menu)
+    }
+
+    /// Xash3D's key numbers (engine/keydefs.h) for the menu.
+    private enum K {
+        static let enter: Int32 = 13, escape: Int32 = 27
+        static let up: Int32 = 128, down: Int32 = 129, left: Int32 = 130, right: Int32 = 131
+    }
+    private var pointedInMenu = false
+    /// When each held menu direction fires next.
+    private var repeatAt: [Int32: TimeInterval] = [:]
+
+    private func key(_ k: Int32) {
+        lambda_key_event(k, 1)
+        lambda_key_event(k, 0)
+    }
+
+    /// A stick direction in the menu: a key at once, then again every 0.18 s
+    /// after the first 0.45 s while it is held.
+    private func menuRepeat(_ held: Bool, _ k: Int32, now: TimeInterval) {
+        guard held else { repeatAt[k] = nil; return }
+        if let next = repeatAt[k] {
+            if now >= next { key(k); repeatAt[k] = now + 0.18 }
+        } else {
+            key(k); repeatAt[k] = now + 0.45
+        }
     }
 
     /// Let go of every held command and zero the movement axes.

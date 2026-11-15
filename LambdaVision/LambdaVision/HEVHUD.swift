@@ -233,9 +233,11 @@ nonisolated final class HEVHUD: @unchecked Sendable {
     /// Angular sizes of the reticle, degrees: the ring's outer diameter, its
     /// line, the centre dot. Fixed angles, so it is as readable on a far wall
     /// as on a crate at arm's length.
-    static let reticleRingDeg: Float = 0.9
-    static let reticleLineDeg: Float = 0.09
-    static let reticleDotDeg: Float = 0.22
+    /// (Larger and bolder than they were, 0.9 / 0.09 / 0.22: the eyes found
+    /// the thin ring hard to focus on, AVP Play's first run.)
+    static let reticleRingDeg: Float = 1.2
+    static let reticleLineDeg: Float = 0.16
+    static let reticleDotDeg: Float = 0.34
     /// How far the beam reaches when the trace hits nothing (metres).
     static let beamMissLength: Float = 12
 
