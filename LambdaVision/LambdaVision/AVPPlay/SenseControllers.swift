@@ -26,6 +26,8 @@ import Foundation
 import GameController
 import QuartzCore
 import simd
+import Spatial
+import DebugLog
 
 nonisolated final class SenseControllers: @unchecked Sendable {
     static let shared = SenseControllers()
