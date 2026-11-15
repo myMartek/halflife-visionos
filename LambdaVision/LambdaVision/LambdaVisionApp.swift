@@ -142,6 +142,10 @@ enum ImmersiveSpatialInput {
                 }
                 continue
             }
+            // Held PS VR2 Sense controllers own firing and the menu click
+            // (SenseInput); a pinch the system reports for them must not
+            // fire or click a second time.
+            if SenseControllers.shared.anyHeld, source == .layer { continue }
             switch event.phase {
             case .active:
                 let dir = event.selectionRay.map { source.worldDirection($0.direction) }

@@ -802,6 +802,11 @@ actor Renderer {
                                      }
                                  })
 
+        // PS VR2 Sense controllers: buttons and sticks (SenseInput); their pose
+        // aims the gun hand in sampleDominantHand.
+        SenseInput.shared.poll(dt: dt, time: now, menuUp: menuUp, typing: typing,
+                               menuCursor: { Renderer.menuCursorFromGaze($0) })
+
         let m = MouseInput.shared.takeMotion()
         if menuUp {
             // The menu reads the synthetic cursor (lambda_menu_*): the mouse
@@ -1012,6 +1017,7 @@ actor Renderer {
     }
 
     private func sampleDominantHand(headTransform m: simd_float4x4) -> HandSample? {
+        if let sense = senseHandSample(headTransform: m) { return sense }
         guard handTracking.state == .running else {
             Renderer.aimDiag.handOutcome = "provider \(handTracking.state)"
             Renderer.aimDiag.nProviderDown &+= 1
@@ -1126,6 +1132,53 @@ actor Renderer {
                           altContactM: altContact.distance,
                           altContactAlong: altContact.along,
                           thumbToIndexTipM: simd_distance(pThumbTip, worldPos(skel.joint(.indexFingerTip))))
+    }
+
+    /// The presentation time of the frame being built, for the controllers'
+    /// predicted poses (set in render once the frame's timing is known).
+    nonisolated(unsafe) static var framePresentTime: Double = 0
+    /// How far behind the controller's grip point the hand's wrist sits (m).
+    nonisolated(unsafe) static var senseWristBack: Float = 0.07
+
+    /// The gun hand's PS VR2 Sense controller as a hand: its aim along the
+    /// controller's aim ray, the hand turned so the drawn gun's barrel points
+    /// exactly there, and finger readings that make no gesture (the buttons
+    /// fire, reload and open the menus: SenseInput). Nil when no controller
+    /// is held on that side or it is not tracked; the tracked hand then aims.
+    private func senseHandSample(headTransform m: simd_float4x4) -> HandSample? {
+        let left = Renderer.dominantHandIsLeft
+        let side: SenseControllers.Side = left ? .left : .right
+        let t = Renderer.framePresentTime > 0 ? Renderer.framePresentTime : CACurrentMediaTime()
+        guard SenseControllers.shared.held(side), let st = SenseControllers.shared.state(side, at: t),
+              st.tracked else { return nil }
+        Renderer.aimDiag.handOutcome = "sense controller"
+        var fwd = st.forward
+        // The back of the hand: out to the right of a right hand holding it
+        // like a pistol, to the left of a left hand.
+        var back = simd_normalize(left ? -st.right : st.right)
+        func make(_ fwd: SIMD3<Float>, _ back: SIMD3<Float>) -> HandSample {
+            let wrist = st.grip - fwd * Renderer.senseWristBack
+            let hInv = m.inverse
+            func headLocalDir(_ v: SIMD3<Float>) -> SIMD3<Float> {
+                let r = hInv * SIMD4<Float>(v, 0)
+                return SIMD3(-r.z, -r.x, r.y)
+            }
+            let knuckle = wrist + fwd * 0.09
+            let p4 = hInv * SIMD4<Float>(knuckle, 1)
+            return HandSample(worldForward: fwd, worldUp: back, worldGrip: wrist,
+                              localPos: SIMD3(-p4.z, -p4.x, p4.y),
+                              localFwd: headLocalDir(fwd), localUp: headLocalDir(back),
+                              indexExtension: 1, thumbExtension: 1, pinchAllSpread: 1,
+                              middleCurlM: 1, altContactM: 1, altContactAlong: 0, thumbToIndexTipM: 1)
+        }
+        // Turn the hand so that the gun's barrel (which the model holds at its
+        // own angle to the hand) points along the controller's aim.
+        if let barrel = barrelDirection(make(fwd, back)) {
+            let q = simd_quatf(from: simd_normalize(barrel), to: st.forward)
+            fwd = simd_normalize(q.act(fwd))
+            back = simd_normalize(q.act(back))
+        }
+        return make(fwd, back)
     }
 
     /// The dominant hand as a Bip01 hand frame in GoldSrc world (inches,
@@ -2491,6 +2544,7 @@ actor Renderer {
         // then reprojects assuming the image matches the newer pose, and
         // the mismatch shows up as overshoot/snap-back during head motion.
         let presentTime = primary.frameTiming.presentationTime.timeInterval
+        Renderer.framePresentTime = presentTime
         let frameDeviceAnchor: DeviceAnchor? =
             worldTracking.state == .running
                 ? worldTracking.queryDeviceAnchor(atTimestamp: presentTime)
@@ -2832,7 +2886,7 @@ actor Renderer {
                 let hm = da.originFromAnchorTransform
                 let anchors = handTracking.latestAnchors
                 HandMovement.shared.updateArmSwing(
-                    active: gesturesLive,
+                    active: gesturesLive && !SenseControllers.shared.anyHeld,
                     left: anchors.leftHand,
                     right: anchors.rightHand,
                     headForward: SIMD3(-hm.columns.2.x, -hm.columns.2.y, -hm.columns.2.z),
@@ -2963,7 +3017,7 @@ actor Renderer {
                 Renderer.aimDiag.onTrain = onTrain
                 Renderer.aimDiag.trainGear = trainGear
                 let useRay = HandMovement.shared.poll(
-                    active: gesturesLive,
+                    active: gesturesLive && !SenseControllers.shared.held(Renderer.dominantHandIsLeft ? .right : .left),
                     movementHand: moveHand,
                     headForward: headFwd,
                     headRight: headRight,

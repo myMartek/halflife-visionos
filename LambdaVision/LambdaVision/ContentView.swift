@@ -165,6 +165,7 @@ struct ContentView: View {
                                        },
                                        dismissImmersive: { [dismissImmersiveSpace] in await dismissImmersiveSpace() })
                 InputCatcher.shared.start(appModel: appModel)
+                SenseControllers.shared.start()
                 await appModel.prepare()
                 appModel.library.watchForAssetUploads()
             }
