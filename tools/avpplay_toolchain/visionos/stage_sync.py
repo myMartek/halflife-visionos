@@ -82,20 +82,28 @@ def build_mirror(game, mirror):
     return sizes
 
 
-def copy(device, bundle, source, destination):
-    return subprocess.run(["xcrun", "devicectl", "device", "copy", "to", "--device", device,
-                           "--domain-type", "appDataContainer", "--domain-identifier", bundle,
-                           "--source", str(source), "--destination", destination]).returncode
+def copy(device, bundle, sources, destination):
+    """One devicectl call. With one source, `destination` is its path on the headset; with several, the folder they
+    go into (devicectl's rule)."""
+    cmd = ["xcrun", "devicectl", "device", "copy", "to", "--device", device,
+           "--domain-type", "appDataContainer", "--domain-identifier", bundle, "--destination", destination]
+    for src in sources:
+        cmd += ["--source", str(src)]
+    return subprocess.run(cmd).returncode
 
 
 def parts_of(mirror):
-    """What goes in one devicectl call each: each game folder's own files first, then each of its folders, so that
-    an interrupted run has finished whole parts; the upload marker last."""
+    """What goes in one devicectl call each, as (sources, destination relative to the tree): a game folder's own files
+    together, then each of its folders, so that an interrupted run has finished whole parts; the marker last."""
     parts = []
     for d in sorted(p for p in mirror.iterdir() if p.is_dir()):
-        inside = sorted(d.iterdir(), key=lambda q: (q.is_dir(), q.name))
-        parts += ["%s/%s" % (d.name, q.name) for q in inside]
-    return parts + [".lambda-assets-upload"]
+        files = sorted(q for q in d.iterdir() if q.is_file())
+        if len(files) == 1:
+            parts.append((files, "%s/%s" % (d.name, files[0].name)))
+        elif files:
+            parts.append((files, d.name))
+        parts += [([q], "%s/%s" % (d.name, q.name)) for q in sorted(q for q in d.iterdir() if q.is_dir())]
+    return parts + [([mirror / ".lambda-assets-upload"], ".lambda-assets-upload")]
 
 
 def main():
@@ -132,9 +140,10 @@ def main():
         print("!! no physical Vision Pro - pass --device", file=sys.stderr)
         return 1
     t0 = time.time()
-    for part in parts_of(mirror):
-        print("[stage] -> %s/%s" % (dest, part), flush=True)
-        if copy(device, bundle, mirror / part, "%s/%s" % (dest, part)) != 0:
+    for sources, part in parts_of(mirror):
+        what = part if len(sources) == 1 else "%s (%d files)" % (part, len(sources))
+        print("[stage] -> %s/%s" % (dest, what), flush=True)
+        if copy(device, bundle, sources, "%s/%s" % (dest, part)) != 0:
             print("!! staging %s failed - run this again to resume" % part, file=sys.stderr)
             return 1
     print("[stage] done in %.0f s" % (time.time() - t0))
