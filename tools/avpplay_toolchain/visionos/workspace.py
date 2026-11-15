@@ -128,8 +128,9 @@ def piece_keys():
     return keys
 
 
-PIECES = SRC / "LambdaVision" / "Vendor" / ".avpplay-pieces.json"
-SETUP_DONE = SRC / "VisionPort" / ".avpplay-setup-done"
+# Beside the sources, not in them: `sync` cleans untracked files out of the source tree.
+PIECES = STATE / "stamps" / "pieces.json"
+SETUP_DONE = STATE / "stamps" / "setup-done"
 
 
 def invalidate():
@@ -165,6 +166,7 @@ def main(argv):
         elif cmd == "invalidate":
             invalidate()
         elif cmd == "stamp-setup":
+            SETUP_DONE.parent.mkdir(parents=True, exist_ok=True)
             SETUP_DONE.write_text(setup_key() + "\n")
         elif cmd == "stamp-pieces":
             PIECES.parent.mkdir(parents=True, exist_ok=True)

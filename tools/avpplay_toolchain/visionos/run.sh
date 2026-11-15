@@ -69,7 +69,7 @@ cd "$SRC" || die "no sources at $SRC"
 
 # --- 2. engine pieces --------------------------------------------------------------------------------------------
 "$PY" "$HERE/workspace.py" invalidate || die "cannot tidy the engine pieces of an earlier state"
-if [ ! -f VisionPort/.avpplay-setup-done ]; then
+if [ ! -f "$LAMBDA_STATE/stamps/setup-done" ]; then
   step "fetching the engine's sources (xash3d-fwgs, hlsdk-portable, MoltenVK) ..."
   rm -rf VisionPort/xash3d-fwgs VisionPort/hlsdk-portable
   ./VisionPort/setup.sh || die "VisionPort/setup.sh failed"
