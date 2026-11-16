@@ -2991,6 +2991,20 @@ void lambda_engine_set_stereo_offset(float off) {
     cl_stereo_eye_offset = off;
 }
 
+extern int   cl_stereo_eye_pose_active;
+extern float cl_stereo_eye_rot[9];
+extern float cl_stereo_eye_shift[3];
+static int   g_w_eye_pose_active = 0;
+static float g_w_eye_rot[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+static float g_w_eye_shift[3] = { 0, 0, 0 };
+
+// GL worker, per eye, beside lambda_engine_set_stereo_offset.
+static void lambda_engine_apply_eye_pose(void) {
+    cl_stereo_eye_pose_active = g_w_eye_pose_active;
+    for (int i = 0; i < 9; i++) cl_stereo_eye_rot[i] = g_w_eye_rot[i];
+    for (int i = 0; i < 3; i++) cl_stereo_eye_shift[i] = g_w_eye_shift[i];
+}
+
 // Head-tracked view angles, degrees in xash convention (yaw=0 → +X;
 // +yaw → left; +pitch → down; +roll → tilt right). Semantics match the
 // engine-side override in cl_view.c: pitch and roll are ABSOLUTE (they
@@ -5035,6 +5049,7 @@ static int worker_engine_frame(void) {
     if (br != 0) gt_end();
     if (br == 0) {
         lambda_engine_set_stereo_offset(g_w_eye_offset);
+        lambda_engine_apply_eye_pose();
         if (g_w_have_tangents)
             lambda_engine_set_projection_tangents(g_w_tangents, g_w_znear, g_w_zfar);
         if (g_w_have_view_angles) {
@@ -5197,6 +5212,7 @@ static void *gl_worker_main(void *arg) {
             if (br != 0) gt_end();
             if (br == 0) {
                 lambda_engine_set_stereo_offset(g_w_eye_offset);
+                lambda_engine_apply_eye_pose();
                 if (g_w_have_tangents)
                     lambda_engine_set_projection_tangents(g_w_tangents, g_w_znear, g_w_zfar);
                 if (g_w_have_view_angles) {
@@ -5425,6 +5441,14 @@ void lambda_gl_worker_set_rate_map(void *mtl_rate_map, int physical_width, int p
     g_w_rate_map = mtl_rate_map;
     g_w_phys_w = physical_width;
     g_w_phys_h = physical_height;
+    pthread_mutex_unlock(&g_w_api_mtx);
+}
+
+void lambda_gl_worker_set_eye_pose(int active, const float *rot9, const float *shift3) {
+    pthread_mutex_lock(&g_w_api_mtx);
+    g_w_eye_pose_active = active;
+    for (int i = 0; i < 9; i++) g_w_eye_rot[i] = rot9 ? rot9[i] : (i % 4 == 0 ? 1.0f : 0.0f);
+    for (int i = 0; i < 3; i++) g_w_eye_shift[i] = shift3 ? shift3[i] : 0.0f;
     pthread_mutex_unlock(&g_w_api_mtx);
 }
 

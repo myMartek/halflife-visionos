@@ -3246,6 +3246,23 @@ actor Renderer {
             // of assuming view[0] = left eye.
             let eyeApple_x = primary.views[eye].transform.columns.3.x
             let off: Float = scripted != nil ? 0 : eyeApple_x * appleToXash
+            // The rest of the eye's pose (AVP Play): its toe-in and its place
+            // below and in front of the head's origin, for its picture only.
+            // Without it the world was drawn about 1.1° too converged and looked
+            // nearer than it is: the reticle and the gun, drawn from the true
+            // eyes, floated behind the walls they marked.
+            do {
+                let t = primary.views[eye].transform
+                let use = scripted == nil && Renderer.trueEyePoses
+                // Head-local Apple axes → the head's (forward, left, up).
+                func fl(_ v: SIMD3<Float>) -> [Float] { [-v.z, -v.x, v.y] }
+                let ex = SIMD3(t.columns.0.x, t.columns.0.y, t.columns.0.z)
+                let ey = SIMD3(t.columns.1.x, t.columns.1.y, t.columns.1.z)
+                let ez = SIMD3(t.columns.2.x, t.columns.2.y, t.columns.2.z)
+                var rot = fl(-ez) + fl(-ex) + fl(ey)
+                var shift: [Float] = [-t.columns.3.z * appleToXash, 0, t.columns.3.y * appleToXash]
+                lambda_gl_worker_set_eye_pose(use ? 1 : 0, &rot, &shift)
+            }
             let eyePtr = Unmanaged.passUnretained(colorMapLayerViews[eye]).toOpaque()
             lambda_gl_worker_set_depth_texture(Unmanaged.passUnretained(engineDepthLayerViews[eye]).toOpaque())
             // Foveated: the eye's own one-layer map (EngineFoveation keeps it
@@ -4364,6 +4381,10 @@ extension Renderer {
     /// views carry a rotation or a y/z offset the engine ignores, the two
     /// disagree in depth, which is what the reticle showed.
     nonisolated(unsafe) static var overlaysUseEngineEyes = false
+    /// The engine draws each eye from the view's full pose (rotation and
+    /// y/z offset as well as x). Off falls back to the head's orientation
+    /// moved along x only, upstream's way.
+    nonisolated(unsafe) static var trueEyePoses = true
 
     nonisolated static func overlayEyeTransform(_ drawable: LayerRenderer.Drawable, _ i: Int) -> float4x4 {
         let t = drawable.views[i].transform

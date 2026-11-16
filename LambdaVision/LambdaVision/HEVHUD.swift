@@ -241,12 +241,6 @@ nonisolated final class HEVHUD: @unchecked Sendable {
     /// How far the beam reaches when the trace hits nothing (metres).
     static let beamMissLength: Float = 12
 
-    /// The farthest the reticle is drawn from the eyes (m). Past it, it moves
-    /// in along the line from the eyes to the hit: it still covers the spot
-    /// the shot lands on, at a depth the eyes can hold together with the gun
-    /// (on a far wall the two images were too far apart to fuse).
-    static let reticleMaxRange: Float = 3
-
     /// Added to the reticle's distance from the eyes (m). On device it looked
     /// behind the wall it marks, by about the same amount near and far (a
     /// scale fitted 0.6 at one distance and 0.8 at another): a calibration
@@ -269,10 +263,6 @@ nonisolated final class HEVHUD: @unchecked Sendable {
                 hit = head + (hit - head) / range * moved
                 range = moved
             }
-            if range > Self.reticleMaxRange {
-                hit = head + (hit - head) / range * Self.reticleMaxRange
-                range = Self.reticleMaxRange
-            }
             shown = hit
             func size(_ deg: Float) -> Float { 2 * range * tanf(deg * .pi / 360) }
             var p = RAVEHoloPanel(transform: RAVEHoloPanel.facing(position: hit, viewer: head),
@@ -293,10 +283,7 @@ nonisolated final class HEVHUD: @unchecked Sendable {
         }
         guard style == .beam else { return }
         // A ribbon from the muzzle to the reticle, turned about it to face the
-        // eyes. Ending at the reticle rather than at a far hit keeps the whole
-        // beam within the depth the eyes hold together with the gun (the far
-        // end on a distant wall did not fuse); with no hit it stops at the
-        // same range along the barrel.
+        // eyes; with no hit it reaches beamMissLength along the barrel.
         let x: SIMD3<Float>
         let length: Float
         if let shown, simd_distance(shown, aim.muzzle) > 0.05 {
@@ -304,7 +291,7 @@ nonisolated final class HEVHUD: @unchecked Sendable {
             length = simd_distance(shown, aim.muzzle)
         } else {
             x = aim.direction
-            length = min(aim.distance ?? Self.beamMissLength, Self.reticleMaxRange)
+            length = aim.distance ?? Self.beamMissLength
         }
         var z = head - aim.muzzle
         z -= x * simd_dot(z, x)

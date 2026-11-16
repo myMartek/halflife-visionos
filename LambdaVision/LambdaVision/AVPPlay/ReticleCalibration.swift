@@ -14,7 +14,7 @@ import Foundation
 
 nonisolated enum ReticleCalibration {
     /// This build is the calibration build.
-    static let enabled = true
+    static let enabled = false
     static let step: Float = 0.05
     private static let key = "avpplay.reticleDepthOffset"
 

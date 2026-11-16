@@ -315,6 +315,10 @@ int lambda_gl_depth_target_ok(void);
 // hold. width × height passed to the render is then the map's screen size:
 // the engine's viewport. NULL for a uniform render.
 void lambda_gl_worker_set_rate_map(void *mtl_rate_map, int physical_width, int physical_height);
+/// The next eye's pose relative to the head, for its picture only (AVP Play):
+/// rows of its forward/left/up in the head's forward/left/up, and a shift
+/// along those, xash units. active 0 draws from the head's orientation.
+void lambda_gl_worker_set_eye_pose(int active, const float *rot9, const float *shift3);
 // Whether ANGLE took the last rate map it was given.
 int lambda_gl_rate_map_ok(void);
 

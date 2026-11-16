@@ -332,10 +332,10 @@ index f1d4c1a..0bb5969 100644
  
  static void R_EntityDimlight( cl_entity_t *ent, int key )
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index d4628f3..295b93d 100644
+index d4628f3..e14f303 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
-@@ -22,6 +22,30 @@ GNU General Public License for more details.
+@@ -22,6 +22,41 @@ GNU General Public License for more details.
  #include "input.h" // touch
  #include "platform/platform.h" // GL_UpdateSwapInterval
  
@@ -346,6 +346,17 @@ index d4628f3..295b93d 100644
 +int   cl_stereo_view_angles_override_active = 0;
 +float cl_stereo_view_angles_override[3] = { 0.0f, 0.0f, 0.0f }; // pitch, yaw, roll
 +float cl_stereo_view_origin_offset[3] = { 0.0f, 0.0f, 0.0f }; // head translation, baseline-yaw frame
++// The eye's own pose relative to the head, for the picture only (AVP Play):
++// the headset's views are toed in by about half a degree each and sit below
++// and in front of the head's origin, and an eye drawn from the head's
++// orientation moved along x alone shows the world nearer than it is (the
++// reticle, drawn from the true eyes, then floats behind the wall it marks).
++// Rows: the eye's forward, left and up in the head's (forward, left, up);
++// the shift is along the head's forward, left and up, world units. The sim
++// and the aim keep the head's own pose.
++int   cl_stereo_eye_pose_active = 0;
++float cl_stereo_eye_rot[9] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f };
++float cl_stereo_eye_shift[3] = { 0.0f, 0.0f, 0.0f };
 +
 +// VR: when set, CL_ApplyAddAngle drops the server's incremental yaw
 +// rotation (svc_addangle, sent while riding rotating pushers such as
@@ -366,7 +377,7 @@ index d4628f3..295b93d 100644
  /*
  ===============
  V_CalcViewRect
-@@ -419,6 +443,51 @@ void V_RenderView( void )
+@@ -419,6 +454,70 @@ void V_RenderView( void )
  			ref.dllFuncs.R_ClearScreen();
  		}
  
@@ -413,6 +424,25 @@ index d4628f3..295b93d 100644
 +			vec3_t fwd, right, up;
 +			AngleVectors( rvp.viewangles, fwd, right, up );
 +			VectorMA( rvp.vieworigin, cl_stereo_eye_offset, right, rvp.vieworigin );
++		}
++
++		if( cl_stereo_eye_pose_active )
++		{
++			const float *m = cl_stereo_eye_rot, *t = cl_stereo_eye_shift;
++			vec3_t f, r, u, l, nf, nl, nu;
++			int i;
++			AngleVectors( rvp.viewangles, f, r, u );
++			VectorNegate( r, l );
++			for( i = 0; i < 3; i++ )
++			{
++				rvp.vieworigin[i] += f[i] * t[0] + l[i] * t[1] + u[i] * t[2];
++				nf[i] = f[i] * m[0] + l[i] * m[1] + u[i] * m[2];
++				nl[i] = f[i] * m[3] + l[i] * m[4] + u[i] * m[5];
++				nu[i] = f[i] * m[6] + l[i] * m[7] + u[i] * m[8];
++			}
++			rvp.viewangles[PITCH] = RAD2DEG( atan2f( -nf[2], sqrtf( nf[0] * nf[0] + nf[1] * nf[1] )));
++			rvp.viewangles[YAW]   = RAD2DEG( atan2f( nf[1], nf[0] ));
++			rvp.viewangles[ROLL]  = RAD2DEG( atan2f( nl[2], nu[2] ));
 +		}
 +
  		GL_RenderFrame( &rvp );
