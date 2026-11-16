@@ -74,11 +74,21 @@ struct AVPPlayStartFront: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 640)
                 }
+                if let save = continueSave {
+                    Text(saveLine(save))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 18) {
                     Button {
-                        appModel.launcher.start()
+                        if let save = continueSave {
+                            appModel.launcher.start(then: "load \(save.name)")
+                        } else {
+                            appModel.launcher.start()
+                        }
                     } label: {
-                        Label(startTitle, systemImage: starting ? "hourglass" : "play.fill")
+                        Label(continueSave != nil && !starting && !appModel.isPreparing
+                                ? avT("Continue", "Weiterspielen") : startTitle,
+                              systemImage: starting ? "hourglass" : "play.fill")
                             .frame(minWidth: 180)
                             .foregroundStyle(startDisabled ? Color.secondary : Color.black)
                     }
@@ -88,6 +98,15 @@ struct AVPPlayStartFront: View {
                     .tint(.white)
                     .controlSize(.extraLarge)
                     .disabled(startDisabled)
+                    if continueSave != nil {
+                        Button {
+                            appModel.launcher.start()
+                        } label: {
+                            Label(avT("New Game", "Neues Spiel"), systemImage: "plus")
+                        }
+                        .controlSize(.extraLarge)
+                        .disabled(startDisabled)
+                    }
                     Button(action: onSettings) {
                         Label(avT("Settings", "Einstellungen"), systemImage: "gearshape")
                     }
@@ -121,6 +140,26 @@ struct AVPPlayStartFront: View {
             LinearGradient(colors: [ChapterArt.accent(for: game.gamedir).opacity(0.8), .black],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         }
+    }
+
+    /// The newest saved game, which the big button continues; nil when there
+    /// is none or the engine already runs (then it resumes where it was).
+    private var continueSave: SaveSlot? {
+        guard !appModel.library.engineRunning, appModel.immersiveSpaceState == .closed else { return nil }
+        return appModel.saves.slots.first
+    }
+
+    private func saveLine(_ save: SaveSlot) -> String {
+        var parts: [String] = []
+        if let map = save.map, let chapter = ChapterCatalog.chapter(containing: map, in: game.gamedir) {
+            parts.append(chapter.title)
+        }
+        let f = RelativeDateTimeFormatter()
+        f.unitsStyle = .full
+        parts.append(f.localizedString(for: save.date, relativeTo: Date()))
+        let what = save.title.hasPrefix("Quick save") ? avT("Quick save", "Schnellspeicherstand")
+            : save.title.hasPrefix("Autosave") ? avT("Autosave", "Automatisch gespeichert") : save.title
+        return avT("Continues: ", "Weiter mit: ") + what + " · " + parts.joined(separator: " · ")
     }
 
     private var starting: Bool {
