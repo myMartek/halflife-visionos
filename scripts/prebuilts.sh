@@ -85,7 +85,9 @@ cmd_pack() {
 curl_gh() {
     local auth=()
     [[ -n "${GH_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer $GH_TOKEN")
-    curl -fsSL --connect-timeout 10 --max-time 600 --retry 2 "${auth[@]}" "$@"
+    # ${auth[@]+...}: an empty array is "unbound" to macOS's own bash 3.2 under
+    # set -u, which ended every request (and so every fetch) without a token.
+    curl -fsSL --connect-timeout 10 --max-time 600 --retry 2 ${auth[@]+"${auth[@]}"} "$@"
 }
 
 # resolve <repo> <name>...: appends "<name>\t<url>" to $urls for each asset the
