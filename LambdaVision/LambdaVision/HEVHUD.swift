@@ -224,7 +224,7 @@ nonisolated final class HEVHUD: @unchecked Sendable {
         }
 
         if reticle != .off, s.intermission == 0, let aim {
-            reticlePanels(aim, style: reticle, head: head, font: font, into: &scene)
+            reticlePanels(aim, style: reticle, head: head, into: &scene)
         }
         for i in scene.panels.indices { scene.panels[i].brightness = adaptedBrightness }
         return scene.panels.isEmpty ? nil : scene
@@ -233,36 +233,19 @@ nonisolated final class HEVHUD: @unchecked Sendable {
     /// Angular sizes of the reticle, degrees: the ring's outer diameter, its
     /// line, the centre dot. Fixed angles, so it is as readable on a far wall
     /// as on a crate at arm's length.
-    /// (Larger and bolder than they were, 0.9 / 0.09 / 0.22: the eyes found
-    /// the thin ring hard to focus on, AVP Play's first run.)
+    /// (Larger and bolder than upstream's 0.9 / 0.09 / 0.22, AVP Play.)
     static let reticleRingDeg: Float = 1.2
     static let reticleLineDeg: Float = 0.16
     static let reticleDotDeg: Float = 0.34
     /// How far the beam reaches when the trace hits nothing (metres).
     static let beamMissLength: Float = 12
 
-    /// Added to the reticle's distance from the eyes (m). On device it looked
-    /// behind the wall it marks, by about the same amount near and far (a
-    /// scale fitted 0.6 at one distance and 0.8 at another): a calibration
-    /// (ReticleCalibration), not a guess.
-    nonisolated(unsafe) static var reticleDepthOffset: Float = ReticleCalibration.stored
-    /// The eyes-to-hit distance the reticle was last drawn for, before the
-    /// offset and the cap (m): logged with each calibration step.
-    nonisolated(unsafe) static var lastReticleRange: Float = 0
-
-    private func reticlePanels(_ aim: Aim, style: Reticle, head: SIMD3<Float>, font: RAVEHoloFont,
-                               into scene: inout RAVEHoloScene) {
+    private func reticlePanels(_ aim: Aim, style: Reticle, head: SIMD3<Float>, into scene: inout RAVEHoloScene) {
         // Where the reticle is drawn; the beam ends there (below).
         var shown: SIMD3<Float>?
         if let d = aim.distance {
-            var hit = aim.muzzle + aim.direction * d
-            var range = simd_distance(head, hit)
-            Self.lastReticleRange = range
-            if Self.reticleDepthOffset != 0, range > 1e-3 {
-                let moved = max(range + Self.reticleDepthOffset, 0.25)
-                hit = head + (hit - head) / range * moved
-                range = moved
-            }
+            let hit = aim.muzzle + aim.direction * d
+            let range = simd_distance(head, hit)
             shown = hit
             func size(_ deg: Float) -> Float { 2 * range * tanf(deg * .pi / 360) }
             var p = RAVEHoloPanel(transform: RAVEHoloPanel.facing(position: hit, viewer: head),
@@ -274,11 +257,6 @@ nonisolated final class HEVHUD: @unchecked Sendable {
                     color: SIMD4(Self.amber, 0.9))
             p.fill(x: -dot / 2, y: -dot / 2, width: dot, height: dot, corner: dot / 2,
                    color: SIMD4(Self.amber, 1))
-            if ReticleCalibration.enabled {
-                // The factor beside the ring, at the same angular size wherever it is.
-                _ = p.text(Renderer.overlaysUseEngineEyes ? "ENGINE" : "TRUE", font: font,
-                           x: ring * 0.75, y: -ring * 0.25, capHeight: ring * 0.5, color: SIMD4(Self.amber, 1))
-            }
             scene.panels.append(p)
         }
         guard style == .beam else { return }

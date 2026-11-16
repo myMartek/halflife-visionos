@@ -4314,7 +4314,7 @@ extension Renderer.DrawableTarget {
     nonisolated func viewProjections(drawable: LayerRenderer.Drawable) -> [float4x4] {
         let anchor = drawable.deviceAnchor?.originFromAnchorTransform ?? matrix_identity_float4x4
         return drawable.views.indices.map { i in
-            drawable.computeProjection(viewIndex: i) * (anchor * Renderer.overlayEyeTransform(drawable, i)).inverse
+            drawable.computeProjection(viewIndex: i) * (anchor * drawable.views[i].transform).inverse
         }
     }
 
@@ -4323,7 +4323,7 @@ extension Renderer.DrawableTarget {
 
         Renderer.logViews(drawable)
         nonisolated func viewProjection(forViewIndex viewIndex: Int) -> float4x4 {
-            let viewMatrix = (simdDeviceAnchor * Renderer.overlayEyeTransform(drawable, viewIndex)).inverse
+            let viewMatrix = (simdDeviceAnchor * drawable.views[viewIndex].transform).inverse
             let projectionMatrix = drawable.computeProjection(viewIndex: viewIndex)
 
             return projectionMatrix * viewMatrix
@@ -4379,25 +4379,10 @@ nonisolated func matrix4x4_translation(_ translationX: Float, _ translationY: Fl
 }
 
 extension Renderer {
-    /// Test switch (ReticleCalibration): draw the app's own layers (gun,
-    /// arms, holograms, reticle, beam) from the eye the engine renders the
-    /// world from — the head's orientation, moved along its right axis by
-    /// the view's x only — instead of the view's full transform. If the
-    /// views carry a rotation or a y/z offset the engine ignores, the two
-    /// disagree in depth, which is what the reticle showed.
-    nonisolated(unsafe) static var overlaysUseEngineEyes = false
     /// The engine draws each eye from the view's full pose (rotation and
     /// y/z offset as well as x). Off falls back to the head's orientation
     /// moved along x only, upstream's way.
     nonisolated(unsafe) static var trueEyePoses = true
-
-    nonisolated static func overlayEyeTransform(_ drawable: LayerRenderer.Drawable, _ i: Int) -> float4x4 {
-        let t = drawable.views[i].transform
-        guard overlaysUseEngineEyes else { return t }
-        var m = matrix_identity_float4x4
-        m.columns.3.x = t.columns.3.x
-        return m
-    }
 
     /// Once per run: each view's transform relative to the head, into
     /// Documents/sense-log.txt (rotation as degrees about x/y/z, offset in mm).

@@ -213,7 +213,7 @@ enum AppSettingsStore {
     static var aimReticle: AimReticle {
         get {
             guard let raw = defaults.string(forKey: aimReticleKey),
-                  let v = AimReticle(rawValue: raw) else { return .beam }
+                  let v = AimReticle(rawValue: raw) else { return .dot }
             return v
         }
         set { defaults.set(newValue.rawValue, forKey: aimReticleKey) }

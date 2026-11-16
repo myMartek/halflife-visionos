@@ -43,7 +43,7 @@ nonisolated enum BuiltInPresets {
                     "waterMirrorMethod": .text(rayTracingCapable ? "rayTraced" : "rendered"),
                 ],
                 .immersion: [
-                    "progressiveImmersion": .bool(false),
+                    "progressiveImmersion": .bool(false), "aimReticle": .text("dot"),
                 ],
                 .hands: [
                     "gestureInputEnabled": .bool(true),
