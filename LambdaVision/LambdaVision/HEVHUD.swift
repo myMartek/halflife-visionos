@@ -286,7 +286,7 @@ nonisolated final class HEVHUD: @unchecked Sendable {
                    color: SIMD4(Self.amber, 1))
             if ReticleCalibration.enabled {
                 // The factor beside the ring, at the same angular size wherever it is.
-                _ = p.text(String(format: "%+.2f m", Self.reticleDepthOffset), font: font,
+                _ = p.text(Renderer.overlaysUseEngineEyes ? "ENGINE" : "TRUE", font: font,
                            x: ring * 0.75, y: -ring * 0.25, capHeight: ring * 0.5, color: SIMD4(Self.amber, 1))
             }
             scene.panels.append(p)

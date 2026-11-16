@@ -153,8 +153,8 @@ nonisolated final class SenseInput {
             // Grips: the reticle's depth; use on the gun stick's click.
             let nearer = !Renderer.dominantHandIsLeft ? o.gripPressed : g.gripPressed
             let farther = !Renderer.dominantHandIsLeft ? g.gripPressed : o.gripPressed
-            if edges.pressed("calNear", nearer) { ReticleCalibration.nudge(-1) }
-            if edges.pressed("calFar", farther) { ReticleCalibration.nudge(1) }
+            if edges.pressed("calNear", nearer) { ReticleCalibration.toggleEyes() }
+            _ = edges.pressed("calFar", farther)
             hold(g.stickClick, "use")
         } else {
             hold(g.gripPressed, "use")

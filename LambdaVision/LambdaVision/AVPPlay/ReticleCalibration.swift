@@ -19,9 +19,12 @@ nonisolated enum ReticleCalibration {
     private static let key = "avpplay.reticleDepthOffset"
 
     /// The offset kept from a calibration, else the default.
-    static var stored: Float {
-        let v = UserDefaults.standard.float(forKey: key)
-        return abs(v) <= 2 ? v : 0
+    static var stored: Float { 0 }   // this test build: no offset, the eye switch instead
+
+    /// Left grip: the app's layers from the engine's eyes or the true ones.
+    static func toggleEyes() {
+        Renderer.overlaysUseEngineEyes.toggle()
+        SenseLog.write("overlay eyes: \(Renderer.overlaysUseEngineEyes ? "engine" : "true") at \(String(format: "%.2f", HEVHUD.lastReticleRange)) m")
     }
 
     static func nudge(_ steps: Float) {

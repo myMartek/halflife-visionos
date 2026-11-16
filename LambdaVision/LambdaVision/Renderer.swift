@@ -4292,16 +4292,51 @@ extension Renderer.DrawableTarget {
     nonisolated func viewProjections(drawable: LayerRenderer.Drawable) -> [float4x4] {
         let anchor = drawable.deviceAnchor?.originFromAnchorTransform ?? matrix_identity_float4x4
         return drawable.views.indices.map { i in
-            drawable.computeProjection(viewIndex: i) * (anchor * drawable.views[i].transform).inverse
+            drawable.computeProjection(viewIndex: i) * (anchor * Renderer.overlayEyeTransform(drawable, i)).inverse
+        }
+    }
+
+    /// Test switch (ReticleCalibration): draw the app's own layers (gun,
+    /// arms, holograms, reticle, beam) from the eye the engine renders the
+    /// world from — the head's orientation, moved along its right axis by
+    /// the view's x only — instead of the view's full transform. If the
+    /// views carry a rotation or a y/z offset the engine ignores, the two
+    /// disagree in depth, which is what the reticle showed.
+    nonisolated(unsafe) static var overlaysUseEngineEyes = false
+
+    nonisolated static func overlayEyeTransform(_ drawable: LayerRenderer.Drawable, _ i: Int) -> float4x4 {
+        let t = drawable.views[i].transform
+        guard overlaysUseEngineEyes else { return t }
+        var m = matrix_identity_float4x4
+        m.columns.3.x = t.columns.3.x
+        return m
+    }
+
+    /// Once per run: each view's transform relative to the head, into
+    /// Documents/sense-log.txt (rotation as degrees about x/y/z, offset in mm).
+    nonisolated(unsafe) static var loggedViews = false
+    nonisolated static func logViews(_ drawable: LayerRenderer.Drawable) {
+        guard !loggedViews else { return }
+        loggedViews = true
+        for i in drawable.views.indices {
+            let t = drawable.views[i].transform
+            let r2d: Float = 180 / .pi
+            let rx = atan2f(t.columns.1.z, t.columns.2.z) * r2d
+            let ry = asinf(max(-1, min(1, -t.columns.0.z))) * r2d
+            let rz = atan2f(t.columns.0.y, t.columns.0.x) * r2d
+            let tan = drawable.computeProjection(viewIndex: i)
+            SenseLog.write(String(format: "view %d: rot x %.3f y %.3f z %.3f deg, pos x %.2f y %.2f z %.2f mm, proj [0][0] %.4f [2][0] %.4f [1][1] %.4f [2][1] %.4f",
+                                  i, rx, ry, rz, t.columns.3.x * 1000, t.columns.3.y * 1000, t.columns.3.z * 1000,
+                                  tan.columns.0.x, tan.columns.2.x, tan.columns.1.y, tan.columns.2.y))
         }
     }
 
     nonisolated func updateViewProjectionArray(drawable: LayerRenderer.Drawable) {
         let simdDeviceAnchor = drawable.deviceAnchor?.originFromAnchorTransform ?? matrix_identity_float4x4
 
+        Renderer.logViews(drawable)
         nonisolated func viewProjection(forViewIndex viewIndex: Int) -> float4x4 {
-            let view = drawable.views[viewIndex]
-            let viewMatrix = (simdDeviceAnchor * view.transform).inverse
+            let viewMatrix = (simdDeviceAnchor * Renderer.overlayEyeTransform(drawable, viewIndex)).inverse
             let projectionMatrix = drawable.computeProjection(viewIndex: viewIndex)
 
             return projectionMatrix * viewMatrix
