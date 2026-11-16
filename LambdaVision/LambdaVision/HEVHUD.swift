@@ -224,7 +224,7 @@ nonisolated final class HEVHUD: @unchecked Sendable {
         }
 
         if reticle != .off, s.intermission == 0, let aim {
-            reticlePanels(aim, style: reticle, head: head, into: &scene)
+            reticlePanels(aim, style: reticle, head: head, font: font, into: &scene)
         }
         for i in scene.panels.indices { scene.panels[i].brightness = adaptedBrightness }
         return scene.panels.isEmpty ? nil : scene
@@ -247,12 +247,22 @@ nonisolated final class HEVHUD: @unchecked Sendable {
     /// (on a far wall the two images were too far apart to fuse).
     static let reticleMaxRange: Float = 3
 
-    private func reticlePanels(_ aim: Aim, style: Reticle, head: SIMD3<Float>, into scene: inout RAVEHoloScene) {
+    /// The reticle's distance from the eyes times this. On device the reticle
+    /// looked a few percent behind the wall it marks although the geometry is
+    /// exact: a calibration (ReticleCalibration), not a guess.
+    nonisolated(unsafe) static var reticleDepthScale: Float = ReticleCalibration.stored
+
+    private func reticlePanels(_ aim: Aim, style: Reticle, head: SIMD3<Float>, font: RAVEHoloFont,
+                               into scene: inout RAVEHoloScene) {
         // Where the reticle is drawn; the beam ends there (below).
         var shown: SIMD3<Float>?
         if let d = aim.distance {
             var hit = aim.muzzle + aim.direction * d
             var range = simd_distance(head, hit)
+            if Self.reticleDepthScale != 1, range > 1e-3 {
+                hit = head + (hit - head) * Self.reticleDepthScale
+                range *= Self.reticleDepthScale
+            }
             if range > Self.reticleMaxRange {
                 hit = head + (hit - head) / range * Self.reticleMaxRange
                 range = Self.reticleMaxRange
@@ -268,6 +278,11 @@ nonisolated final class HEVHUD: @unchecked Sendable {
                     color: SIMD4(Self.amber, 0.9))
             p.fill(x: -dot / 2, y: -dot / 2, width: dot, height: dot, corner: dot / 2,
                    color: SIMD4(Self.amber, 1))
+            if ReticleCalibration.enabled {
+                // The factor beside the ring, at the same angular size wherever it is.
+                _ = p.text(String(format: "%.2f", Self.reticleDepthScale), font: font,
+                           x: ring * 0.75, y: -ring * 0.25, capHeight: ring * 0.5, color: SIMD4(Self.amber, 1))
+            }
             scene.panels.append(p)
         }
         guard style == .beam else { return }

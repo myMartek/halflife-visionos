@@ -53,6 +53,11 @@ struct AVPPlayStartFront: View {
     let onSettings: () -> Void
 
     var body: some View {
+        content
+            .task(id: game.gamedir) { appModel.refreshSaves() }
+    }
+
+    private var content: some View {
         ZStack(alignment: .bottom) {
             picture
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -78,6 +83,11 @@ struct AVPPlayStartFront: View {
                     Text(saveLine(save))
                         .font(.callout).foregroundStyle(.secondary)
                 }
+                if appModel.saves.loadedGamedir != game.gamedir {
+                    // The saved games are still being read: no Start yet that
+                    // would turn into Continue a moment later.
+                    ProgressView().controlSize(.large).frame(height: 64)
+                } else {
                 HStack(spacing: 18) {
                     Button {
                         if let save = continueSave {
@@ -112,6 +122,7 @@ struct AVPPlayStartFront: View {
                     }
                     .controlSize(.extraLarge)
                     if starting { ProgressView() }
+                }
                 }
                 if appModel.isPreparing {
                     let p = appModel.preparationProgress

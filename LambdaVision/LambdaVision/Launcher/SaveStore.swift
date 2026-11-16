@@ -45,7 +45,12 @@ final class SaveStore {
         return support.appendingPathComponent("xash3d/\(gamedir)/save", isDirectory: true)
     }
 
+    /// The game the list was last read for: until it is the shown game's, the
+    /// start front waits instead of offering a new game.
+    private(set) var loadedGamedir: String?
+
     func refresh(gamedir: String?) {
+        defer { loadedGamedir = gamedir }
         guard let gamedir else { slots = []; return }
         let dir = Self.directory(for: gamedir)
         let urls = (try? FileManager.default.contentsOfDirectory(

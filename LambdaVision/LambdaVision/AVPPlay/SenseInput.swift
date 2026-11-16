@@ -149,15 +149,24 @@ nonisolated final class SenseInput {
         if edges.pressed("fire", gunTriggerDown) { sense.pulse(gunSide, intensity: 0.7) }
         hold(gunTriggerDown, "attack")
         hold(otherTriggerDown, "attack2")
-        hold(g.gripPressed, "use")
-        hold(o.gripPressed, "speed")
+        if ReticleCalibration.enabled {
+            // Grips: the reticle's depth; use on the gun stick's click.
+            let nearer = !Renderer.dominantHandIsLeft ? o.gripPressed : g.gripPressed
+            let farther = !Renderer.dominantHandIsLeft ? g.gripPressed : o.gripPressed
+            if edges.pressed("calNear", nearer) { ReticleCalibration.nudge(-1) }
+            if edges.pressed("calFar", farther) { ReticleCalibration.nudge(1) }
+            hold(g.stickClick, "use")
+        } else {
+            hold(g.gripPressed, "use")
+            hold(o.gripPressed, "speed")
+        }
         hold(g.primary, "jump")
         if edges.pressed("duckToggle", o.stickClick) { duckLatched.toggle() }
         if edges.pressed("duckHold", g.secondary) { duckLatched = false }
         hold(g.secondary || duckLatched, "duck")
         hold(o.primary, "reload")
         if edges.pressed("flashlight", o.secondary) { cmd("impulse 100") }
-        if edges.pressed("lastinv", g.stickClick) { cmd("lastinv") }
+        if !ReticleCalibration.enabled, edges.pressed("lastinv", g.stickClick) { cmd("lastinv") }
         if edges.pressed("escape", g.menu) { cmd("escape") }
         quickSaveLoad(o.menu)
     }

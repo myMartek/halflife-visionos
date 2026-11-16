@@ -204,7 +204,10 @@ struct ContentView: View {
                     try? await Task.sleep(for: .seconds(4))
                 }
             }
-            .onChange(of: appModel.library.scanVersion) { Task { await appModel.warmUp() } }
+            .onChange(of: appModel.library.scanVersion) {
+                appModel.refreshSaves()
+                Task { await appModel.warmUp() }
+            }
             // Zips (AirDrop'd or in Files) and unpacked folders.
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.zip, .folder],
                           allowsMultipleSelection: true) { result in
