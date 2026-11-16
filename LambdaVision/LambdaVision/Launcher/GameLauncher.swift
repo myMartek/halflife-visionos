@@ -42,12 +42,21 @@ final class GameLauncher {
     func start(then command: String? = nil) {
         Task { @MainActor in
             guard let appModel else { return }
+            var command = command
             if appModel.immersiveSpaceState == .closed {
                 guard !appModel.isPreparing, !appModel.library.isImporting,
                       let openImmersive else { return }
+                // The engine not running yet: a saved game or a map is where it
+                // starts, rather than a new game first and the load after it
+                // (which raced the first map's loading: a new game, or a crash).
+                if !appModel.library.engineRunning, let c = command,
+                   c.hasPrefix("load ") || c.hasPrefix("map ") {
+                    Renderer.setStartCommand(c)
+                    command = nil
+                }
                 appModel.immersiveSpaceState = .inTransition
                 // The space reports .open itself (ImmersiveView.onAppear).
-                if await !openImmersive() { appModel.immersiveSpaceState = .closed; return }
+                if await !openImmersive() { Renderer.setStartCommand(nil); appModel.immersiveSpaceState = .closed; return }
             }
             guard let command else { return }
             // Up to 30 s for the engine's first start.

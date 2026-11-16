@@ -2380,8 +2380,13 @@ actor Renderer {
             gameArgs += ["-fallbackdir", fallback]
         }
         // Straight into the game's first map (Half-Life: the tram ride,
-        // c0a0); a game naming none starts at its menu.
-        if let map = game.info.startMap, !map.isEmpty {
+        // c0a0); a game naming none starts at its menu. A saved game or a
+        // chapter chosen before the engine runs is its start instead
+        // (GameLauncher): sent after the start, the load raced the first
+        // map's own loading (AVP Play: a new game, or a crash).
+        if let start = Renderer.takeStartCommand(), let space = start.firstIndex(of: " ") {
+            gameArgs += ["+" + start[..<space], String(start[start.index(after: space)...])]
+        } else if let map = game.info.startMap, !map.isEmpty {
             gameArgs += ["+map", map]
         }
         AppLog.render.log("[LambdaVision] game \(game.gamedir, privacy: .private) kind=\(game.kind.rawValue, privacy: .public) fallback=\(game.info.fallbackDir != nil, privacy: .public)")
@@ -4411,5 +4416,23 @@ extension Renderer {
                                   i, rx, ry, rz, t.columns.3.x * 1000, t.columns.3.y * 1000, t.columns.3.z * 1000,
                                   tan.columns.0.x, tan.columns.2.x, tan.columns.1.y, tan.columns.2.y))
         }
+    }
+}
+
+extension Renderer {
+    private static let startCommandLock = NSLock()
+    nonisolated(unsafe) private static var startCommand: String?
+
+    /// A `load <save>` or `map <map>` for the engine's start (GameLauncher,
+    /// when it is not running yet); taken once by the engine's init.
+    nonisolated static func setStartCommand(_ command: String?) {
+        startCommandLock.lock(); startCommand = command; startCommandLock.unlock()
+    }
+
+    nonisolated static func takeStartCommand() -> String? {
+        startCommandLock.lock(); defer { startCommandLock.unlock() }
+        let c = startCommand
+        startCommand = nil
+        return c
     }
 }
