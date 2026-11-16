@@ -11,6 +11,7 @@
 import Foundation
 
 nonisolated enum BuiltInPresets {
+    static let avpPlayID = "builtin.avpplay"
     static let enhancedID = "builtin.enhanced"
     static let classicID = "builtin.classic"
     static let performanceID = "builtin.performance"
@@ -20,7 +21,35 @@ nonisolated enum BuiltInPresets {
     /// reflections; elsewhere it picks the engine-rendered mirror, which
     /// every headset runs.
     static func all(rayTracingCapable: Bool) -> [SettingsPreset] {
-        [enhanced(rayTracingCapable: rayTracingCapable), classic, performance]
+        [avpPlay(rayTracingCapable: rayTracingCapable), enhanced(rayTracingCapable: rayTracingCapable), classic, performance]
+    }
+
+    /// The settings AVP Play's builds start with (AVPPlayFront.applyStartPreset):
+    /// what was played and kept on a Vision Pro M5 with PS VR2 Sense controllers
+    /// on 2026-11-15. A full immersive space, 4x MSAA, sharp reflections in
+    /// glass and water, depth for the compositor's reprojection, hand gestures.
+    static func avpPlay(rayTracingCapable: Bool) -> SettingsPreset {
+        SettingsPreset(
+            id: avpPlayID,
+            name: "AVP Play",
+            summary: "As AVP Play sets the game up: the full immersive space, 4× MSAA, sharp reflections in glass and water, depth for smooth reprojection, and hand gestures where no controller is held.",
+            categories: [
+                .graphics: [
+                    "engineMSAA": .bool(true), "reprojectionDepth": .bool(true),
+                ],
+                .reflections: [
+                    "glassReflections": .bool(true), "waterReflections": .bool(true),
+                    "sharpWaterReflections": .bool(true),
+                    "waterMirrorMethod": .text(rayTracingCapable ? "rayTraced" : "rendered"),
+                ],
+                .immersion: [
+                    "progressiveImmersion": .bool(false),
+                ],
+                .hands: [
+                    "gestureInputEnabled": .bool(true),
+                ],
+            ],
+            isBuiltIn: true)
     }
 
     /// Half-Life as it is in a headset: reflections, your body, the weapon
@@ -42,7 +71,7 @@ nonisolated enum BuiltInPresets {
                     "waterRipples": .number(1), "reflectionStrength": .number(3),
                 ],
                 .immersion: [
-                    "progressiveImmersion": .bool(true),
+                    "progressiveImmersion": .bool(false),
                     "avatarBody": .bool(true), "avatarLegs": .bool(true),
                     "weaponExternal": .bool(true), "weaponModel": .text("viewmodel"),
                     "hideParkedParts": .bool(true), "flashlightOnGun": .bool(true),

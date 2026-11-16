@@ -28,6 +28,18 @@ func avT(_ en: String, _ de: String) -> String {
 }
 
 enum AVPPlayFront {
+    private static let startPresetKey = "avpplay.startPresetApplied"
+
+    /// Once per install: the settings start as the built-in "AVP Play"
+    /// preset (BuiltInPresets.avpPlay). Later changes are the player's.
+    static func applyStartPreset(_ appModel: AppModel) {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: startPresetKey),
+              let preset = appModel.presets.preset(id: BuiltInPresets.avpPlayID) else { return }
+        appModel.gameSettings.apply(preset, categories: Set(preset.heldCategories))
+        defaults.set(true, forKey: startPresetKey)
+    }
+
     /// The start picture AVP Play put into the app, if any.
     static let hero: UIImage? = {
         guard let url = Bundle.main.url(forResource: "StartHero", withExtension: "png") else { return nil }

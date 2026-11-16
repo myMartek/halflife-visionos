@@ -78,7 +78,13 @@ nonisolated final class GamepadInput {
               aim: ((_ yaw: Float, _ pitch: Float, _ stickX: Float) -> Void)? = nil) {
         // Discovery is cheap enough to re-check per frame; GCController state
         // reads are snapshot-based and thread-agnostic.
-        guard let pad = source.extendedGamepad() else {
+        // A PS VR2 Sense controller is not a gamepad (SenseInput reads it), and
+        // the source claims whatever controller comes first: asked only when a
+        // real pad is connected, so a Sense controller is never claimed.
+        let hasPad = GCController.controllers().contains {
+            $0.productCategory != GCProductCategorySpatialController && $0.extendedGamepad != nil
+        }
+        guard hasPad, let pad = source.extendedGamepad() else {
             if hadPad {
                 hadPad = false
                 releaseAll()

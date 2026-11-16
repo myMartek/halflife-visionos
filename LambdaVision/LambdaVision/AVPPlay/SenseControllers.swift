@@ -114,10 +114,10 @@ nonisolated final class SenseControllers: @unchecked Sendable {
         let center = NotificationCenter.default
         observers = [
             center.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
+                MainActor.assumeIsolated { self?.scheduleRefresh() }
             },
             center.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
+                MainActor.assumeIsolated { self?.scheduleRefresh() }
             },
         ]
         refresh()
@@ -128,6 +128,21 @@ nonisolated final class SenseControllers: @unchecked Sendable {
         if name.contains("(L)") || name.lowercased().contains("left") { return .left }
         if name.contains("(R)") || name.lowercased().contains("right") { return .right }
         return nil
+    }
+
+    private var refreshTask: Task<Void, Never>?
+
+    /// A pair connects as several notifications in a row (the log showed three
+    /// within a second): one refresh after they settle, not a tracking
+    /// session per notification.
+    @MainActor
+    private func scheduleRefresh() {
+        refreshTask?.cancel()
+        refreshTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            self?.refresh()
+        }
     }
 
     /// The spatial controllers now connected, and a tracking provider over

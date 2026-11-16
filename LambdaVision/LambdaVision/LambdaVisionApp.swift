@@ -347,7 +347,10 @@ struct LambdaVisionApp: App {
                 // Route gamepad input to the app instead of system focus
                 // navigation — without this, polled GCController values
                 // freeze after a stick release (a known GCController quirk).
-                .handlesGameControllerEvents(matching: .gamepad)
+                // Only while the game is up: before it, the system's own
+                // controller interaction is what works this window (PS VR2
+                // Sense controllers pointed and clicked nothing here).
+                .handlesGameControllerEvents(matching: appModel.immersiveSpaceState == .closed ? [] : .gamepad)
                 // "Open in LambdaVision" (AirDrop, Files, Share): a game zip.
                 // or a settings preset (`.lambdapreset`), which is kept and offered.
                 .onOpenURL { url in
@@ -367,7 +370,7 @@ struct LambdaVisionApp: App {
         Window("Settings", id: SettingsView.windowID) {
             SettingsView()
                 .environment(appModel)
-                .handlesGameControllerEvents(matching: .gamepad)
+                .handlesGameControllerEvents(matching: appModel.immersiveSpaceState == .closed ? [] : .gamepad)
                 #if !LAMBDA_NO_DEBUG_SERVER
                 .debugApprovalPrompts()
                 #endif

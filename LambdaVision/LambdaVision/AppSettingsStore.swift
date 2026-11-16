@@ -80,11 +80,11 @@ enum AppSettingsStore {
         set { defaults.set(newValue, forKey: engineMSAAKey) }
     }
     /// Open the game in a progressive immersive space (Digital Crown portal
-    /// with passthrough around it) instead of a full one. On by default;
-    /// Mac Virtual Display being connected breaks it (Settings ›
-    /// Troubleshooting, docs/progressive-immersion.md).
+    /// with passthrough around it) instead of a full one. Off by default in
+    /// AVP Play's builds (upstream: on); Mac Virtual Display being connected
+    /// breaks it (Settings › Troubleshooting, docs/progressive-immersion.md).
     static var progressiveImmersion: Bool {
-        get { bool(progressiveImmersionKey, true) }
+        get { bool(progressiveImmersionKey, false) }
         set { defaults.set(newValue, forKey: progressiveImmersionKey) }
     }
     /// Decode the engine's gamma-encoded image to linear light for the
