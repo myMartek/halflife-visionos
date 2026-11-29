@@ -214,6 +214,10 @@ actor Renderer {
     // .upperLimbVisibility(.hidden) in LambdaVisionApp. Lazily created on
     // the first frame, like weaponPass.
     private var armPass: ArmPass!
+    // The play area's edge (AVPPlay/Room/LVRoomBoundary.swift, AVP Play's Measure room): made at the first frame of
+    // this space; nil where nothing is shown (off, no room measured).
+    private var roomBoundary: LVRoomBoundary?
+    private var roomBoundaryTried = false
     // The HEV suit's holographic readouts (HEVHUD), drawn inside the weapon
     // pass. Its renderer appears once the glyph atlas finishes building.
     private let hevHUD = HEVHUD()
@@ -3628,6 +3632,9 @@ actor Renderer {
             renderPassDescriptor.renderTargetArrayLength = drawable.views.count
         }
 
+        // The play area's edge this frame: nil while the player is not near it.
+        let roomFrame = roomBoundaryFrame(deviceAnchor: deviceAnchor)
+
         #if !targetEnvironment(simulator)
         let residencySet = self.residencySets[uniformBufferIndex]
         residencySet.addAllocations([
@@ -3635,6 +3642,7 @@ actor Renderer {
             drawable.depthTextures[0],
             drawableTarget.viewProjectionBuffer
         ])
+        if let roomFrame, let roomBoundary { residencySet.addAllocations(roomBoundary.residentResources(roomFrame)) }
         if supplementalPassActive {
             residencySet.addAllocations(weaponPass.residentResources(uniformBufferIndex: uniformBufferIndex,
                                                                      body: body?.mesh))
@@ -4134,6 +4142,13 @@ actor Renderer {
             if timed { gpuTimer.mark(.depth, commandBuffer) }
         }
 
+        // The play area's wall (LVRoomBoundary): over the game, the gun, the body and the holograms.
+        if let roomFrame, let roomBoundary {
+            roomBoundary.encode(roomFrame, commandBuffer: commandBuffer, drawable: drawable,
+                                viewProjections: drawableTarget.viewProjections(drawable: drawable),
+                                slot: uniformBufferIndex)
+        }
+
         // The palm debug panel's buttons into the tracking-areas texture: its
         // own single-sample pass (the colour pass can be MSAA), no depth —
         // the holograms draw over everything.
@@ -4198,6 +4213,29 @@ actor Renderer {
         }
 
         drawable.encodePresent()
+    }
+
+    /// The play area (KLRoomGuard): its edge for this frame, from the head and the hands — a held PS VR2 Sense
+    /// controller's grip, else the tracked hand's wrist. Made once per space, at its first frame.
+    private func roomBoundaryFrame(deviceAnchor: DeviceAnchor?) -> LVRoomBoundary.FrameState? {
+        if !roomBoundaryTried {
+            roomBoundaryTried = true
+            roomBoundary = LVRoomBoundary.make(device: device, layerRenderer: layerRenderer, slots: maxBuffersInFlight + 1)
+            roomBoundary?.watch(worldTracking)
+        }
+        guard let roomBoundary, let deviceAnchor else { return nil }
+        let h = deviceAnchor.originFromAnchorTransform.columns.3
+        var hands: [SIMD3<Float>] = []
+        let tracked = handTracking.state == .running ? handTracking.latestAnchors : (leftHand: nil, rightHand: nil)
+        for (side, hand) in [(SenseControllers.Side.left, tracked.leftHand), (.right, tracked.rightHand)] {
+            if let grip = SenseControllers.shared.gripPosition(side) {
+                hands.append(grip)
+            } else if let hand, hand.isTracked {
+                let w = hand.originFromAnchorTransform.columns.3
+                hands.append(SIMD3(w.x, w.y, w.z))
+            }
+        }
+        return roomBoundary.prepare(head: SIMD3(h.x, h.y, h.z), hands: hands)
     }
 
     func renderLoop() {

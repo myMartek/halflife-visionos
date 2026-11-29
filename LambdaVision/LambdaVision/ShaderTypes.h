@@ -351,5 +351,11 @@ static inline float2 engineTexelSpan(float2 uv, ushort eye, float4 image, consta
 #include "Bridge/Lambda_WeaponModel.h"
 #endif
 
+// The play area's room geometry (AVPPlay/Room/kl_room.h, from Klepton) for Swift: this header is also the app's
+// bridging header. Not for the shaders.
+#ifndef __METAL_VERSION__
+#include "AVPPlay/Room/kl_room.h"
+#endif
+
 #endif /* ShaderTypes_h */
 

@@ -10,6 +10,7 @@
 #     KLEPTON_BUNDLE_ID  the app's bundle id (optional: targets.py's `bundle`)
 #     KLEPTON_APP_VERSION / KLEPTON_APP_BUILD   CFBundleShortVersionString / CFBundleVersion (optional)
 #     KLEPTON_DISPLAY_OVERRIDE / KLEPTON_DISPLAY_SUFFIX   the app's name (optional)
+#     KLEPTON_ROOM_GUARD 1 or 0: the play area on from the start, or off until switched on in the app (optional)
 #     KL_LX_GAME         the game folder from Steam, with valve/ (and valve_hd/) in it (the recipe's tree `game`;
 #                        read only). Only checked here: the build itself needs nothing of the game.
 #     KL_SKIP_STAGE=1    AVP Play copies the game data itself afterwards (stage_sync.py); without it this script does
@@ -120,6 +121,9 @@ mkdir -p "$RES" && rm -f "$RES/StartHero.png" || die "cannot prepare $RES"
 if [ -f "$HERO" ]; then cp "$HERO" "$RES/StartHero.png" || die "cannot copy the start picture"; step "start picture from AVP Play"; fi
 
 SETTINGS="DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic LAMBDA_BUNDLE_ID=$BUNDLE"
+# The play area (KLEPTON_ROOM_GUARD, AVP Play's "Measure room" setting for new games): 1 on from the start, 0 off until
+# switched on in the app (Info.plist KLRoomGuardDefault). Anything else leaves the app's default (on).
+case "${KLEPTON_ROOM_GUARD:-}" in 0|1) SETTINGS="$SETTINGS LAMBDA_ROOM_GUARD=$KLEPTON_ROOM_GUARD";; esac
 [ -z "${KLEPTON_APP_VERSION:-}" ] || SETTINGS="$SETTINGS MARKETING_VERSION=$KLEPTON_APP_VERSION"
 [ -z "${KLEPTON_APP_BUILD:-}" ] || SETTINGS="$SETTINGS CURRENT_PROJECT_VERSION=$KLEPTON_APP_BUILD"
 case "$SETTINGS" in *[!A-Za-z0-9._=\ -]*) die "the app version or build stamp has characters a build setting cannot carry";; esac
