@@ -418,6 +418,11 @@ struct LambdaVisionApp: App {
         InputCatcherPromptWindow()
         InputCatcherVolumeWindow()
 
+        // "Measure room" and the room check before a start (AVPPlay/Room/KleptonRoomSpace.swift, from Klepton): a
+        // mixed space of its own, closed again before the game's opens (AVPPlayRoom).
+        ImmersiveSpace(id: KLRoomFlow.spaceID) { KleptonRoomSpace() }
+            .immersionStyle(selection: .constant(.mixed), in: .mixed)
+
         ImmersiveSpace(id: AppModel.fullSpaceID) {
             ImmersiveSpaceContent(appModel: appModel)
         }

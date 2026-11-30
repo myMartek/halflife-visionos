@@ -42,12 +42,15 @@ struct SettingsView: View {
     @State private var showReloadPrompt = false
 
     @State private var selection: Page? = .presets
+    // The play area's row follows its page (KLRoomGuard's settings).
+    @AppStorage(KLRoomGuard.enabledKey) private var roomOn = KLRoomGuard.installDefault
+    @AppStorage(KLRoomGuard.styleKey) private var roomStyle = KLRoomGuard.Style.roomscale.rawValue
     @State private var focus = PreviewFocus()
 
     enum Page: String, Hashable, CaseIterable {
         case presets
         case graphics, reflections, immersion
-        case hands, keyboardMouse, audio
+        case hands, keyboardMouse, audio, playArea
         case troubleshooting, developer
     }
 
@@ -87,6 +90,8 @@ struct SettingsView: View {
                     row(.keyboardMouse, "Keyboard, Mouse & Gamepad", systemImage: "gamecontroller",
                         value: settings.inputMode.label)
                     row(.audio, "Audio", systemImage: "speaker.wave.2")
+                    row(.playArea, avT("Play area", "Spielbereich"), systemImage: "square.dashed",
+                        value: playAreaValue)
                 }
 
                 Section {
@@ -143,9 +148,17 @@ struct SettingsView: View {
         case .hands: HandSettingsPage()
         case .keyboardMouse: KeyboardMouseSettingsPage()
         case .audio: AudioSettingsPage()
+        case .playArea: PlayAreaSettingsPage()
         case .troubleshooting: TroubleshootingSettingsPage()
         case .developer: DeveloperSettingsPage()
         }
+    }
+
+    /// The play area's state in the sidebar: off, room scale or stationary.
+    private var playAreaValue: String {
+        _ = roomOn; _ = roomStyle
+        guard KLRoomGuard.enabled else { return avT("Off", "Aus") }
+        return KLRoomGuard.style == .stationary ? avT("Stationary", "Stationär") : avT("Room scale", "Raumgröße")
     }
 
     // MARK: - Reload

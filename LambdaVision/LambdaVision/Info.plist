@@ -76,6 +76,12 @@
 	</array>
 	<key>NSAccessoryTrackingUsageDescription</key>
 	<string>PlayStation VR2 Sense controllers aim the weapon and move you, in place of your hands.</string>
+	<key>NSWorldSensingUsageDescription</key>
+	<string>Measuring the room finds its walls, furniture and free floor for the play area, which every game AVP Play installs shares.</string>
+	<key>KLRoomGuardDefault</key>
+	<string>$(LAMBDA_ROOM_GUARD)</string>
+	<key>KLSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)avpplay.shared</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationPreferredDefaultSceneSessionRole</key>

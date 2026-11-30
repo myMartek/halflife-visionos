@@ -38,14 +38,20 @@ final class GameLauncher {
 
     /// Opens the immersive space, then runs `command` (a console line) once
     /// the engine is ready. With the game already running the command goes
-    /// straight in.
-    func start(then command: String? = nil) {
+    /// straight in. The play area comes first where it is on (AVPPlayRoom):
+    /// the room is recognised or measured, then the space opens.
+    func start(then command: String? = nil) { start(then: command, roomSettled: false) }
+
+    private func start(then command: String?, roomSettled: Bool) {
         Task { @MainActor in
             guard let appModel else { return }
             var command = command
             if appModel.immersiveSpaceState == .closed {
                 guard !appModel.isPreparing, !appModel.library.isImporting,
                       let openImmersive else { return }
+                if !roomSettled, AVPPlayRoom.shared.intercept({ [weak self] in self?.start(then: command, roomSettled: true) }) {
+                    return
+                }
                 // The engine not running yet: a saved game or a map is where it
                 // starts, rather than a new game first and the load after it
                 // (which raced the first map's loading: a new game, or a crash).
@@ -56,7 +62,14 @@ final class GameLauncher {
                 }
                 appModel.immersiveSpaceState = .inTransition
                 // The space reports .open itself (ImmersiveView.onAppear).
-                if await !openImmersive() { Renderer.setStartCommand(nil); appModel.immersiveSpaceState = .closed; return }
+                // Right after the room space a first try can fail while that space is still going (Klepton: up to
+                // five tries); otherwise one.
+                var opened = await openImmersive()
+                for _ in 0..<(roomSettled ? 4 : 0) where !opened {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    opened = await openImmersive()
+                }
+                if !opened { Renderer.setStartCommand(nil); appModel.immersiveSpaceState = .closed; return }
             }
             guard let command else { return }
             // Up to 30 s for the engine's first start.

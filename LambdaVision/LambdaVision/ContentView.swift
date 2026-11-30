@@ -56,6 +56,8 @@ struct ContentView: View {
                 } else if library.games.isEmpty {
                     GameOnboarding(onImport: { showImporter = true }, onWiFi: { showWiFi = true })
                 } else if let game = library.selectedGame {
+                    // A start from here waits for the play area too (AVPPlayRoom).
+                    AVPPlayRoomStatus().frame(maxWidth: .infinity)
                     LauncherBanner(game: game)
                     QuickActions()
                     ChapterPicker(game: game)
@@ -164,6 +166,9 @@ struct ContentView: View {
                                            await openImmersiveSpace(id: appModel.immersiveSpaceID) == .opened
                                        },
                                        dismissImmersive: { [dismissImmersiveSpace] in await dismissImmersiveSpace() })
+                // The play area's room space (AVPPlayRoom): opened before a start, and by "Measure room".
+                AVPPlayRoom.shared.bind(open: { [openImmersiveSpace] id in await openImmersiveSpace(id: id) == .opened },
+                                        dismiss: { [dismissImmersiveSpace] in await dismissImmersiveSpace() })
                 InputCatcher.shared.start(appModel: appModel)
                 SenseControllers.shared.start()
                 AVPPlayFront.applyStartPreset(appModel)

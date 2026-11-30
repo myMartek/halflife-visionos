@@ -51,6 +51,11 @@ struct AVPPlayStartFront: View {
     @Environment(AppModel.self) private var appModel
     let game: GameEntry
     let onSettings: () -> Void
+    // The play area (AVPPlayRoom): the room space's state, and the two settings "Measure room" follows.
+    @ObservedObject private var roomFlow = KLRoomFlow.shared
+    @AppStorage(KLRoomGuard.enabledKey) private var roomOn = KLRoomGuard.installDefault
+    @AppStorage(KLRoomGuard.styleKey) private var roomStyle = KLRoomGuard.Style.roomscale.rawValue
+    private var canMeasureRoom: Bool { _ = roomOn; _ = roomStyle; return AVPPlayRoom.canMeasure }
 
     var body: some View {
         content
@@ -121,9 +126,21 @@ struct AVPPlayStartFront: View {
                         Label(avT("Settings", "Einstellungen"), systemImage: "gearshape")
                     }
                     .controlSize(.extraLarge)
+                    .disabled(roomFlow.active)
+                    // Beside Settings, as a Quest asks for its boundary before a game; greyed out rather than hidden.
+                    Button { AVPPlayRoom.shared.measure() } label: {
+                        Label(avT("Measure room", "Raum vermessen"), systemImage: "square.dashed")
+                    }
+                    .controlSize(.extraLarge)
+                    .disabled(!canMeasureRoom || appModel.immersiveSpaceState != .closed || roomFlow.active)
                     if starting { ProgressView() }
                 }
                 }
+                // Room scale / stationary / off, and wall / fade out, without going into Settings; greyed out while
+                // the game is up.
+                RoomQuickSettings()
+                    .disabled(appModel.immersiveSpaceState != .closed || roomFlow.active)
+                AVPPlayRoomStatus()
                 if appModel.isPreparing {
                     let p = appModel.preparationProgress
                     VStack(spacing: 6) {
@@ -179,7 +196,7 @@ struct AVPPlayStartFront: View {
     }
 
     private var startDisabled: Bool {
-        appModel.isPreparing || appModel.library.isImporting || appModel.immersiveSpaceState != .closed
+        appModel.isPreparing || appModel.library.isImporting || appModel.immersiveSpaceState != .closed || roomFlow.active
     }
 
     private var startTitle: String {

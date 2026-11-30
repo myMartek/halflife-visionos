@@ -215,6 +215,22 @@ nonisolated final class SenseControllers: @unchecked Sendable {
 
     // MARK: Per frame (render thread)
 
+    /// Where this side's controller is held (its grip, Apple world), when it
+    /// was tracked a moment ago; nil otherwise. Reads no buttons, so it can be
+    /// asked beside `state` (the play area's edge, LVRoomBoundary).
+    func gripPosition(_ side: Side) -> SIMD3<Float>? {
+        lock.lock()
+        let held = controllers[side] != nil
+        let anchor = anchors[side]
+        let anchorTime = anchorTimes[side]
+        lock.unlock()
+        guard held, let anchor, let anchorTime, CACurrentMediaTime() - anchorTime < Self.staleAfter else { return nil }
+        let m = anchor.accessory.locations.contains(.grip)
+            ? anchor.coordinateSpace(for: .grip, correction: .rendered).ancestorFromSpaceTransformFloat().matrix
+            : anchor.originFromAnchorTransform
+        return SIMD3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+    }
+
     /// This side's controller at `time` (CACurrentMediaTime domain, the frame's
     /// presentation time); nil with no controller on this side.
     func state(_ side: Side, at time: Double) -> State? {
